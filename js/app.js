@@ -4,7 +4,8 @@ const App = (() => {
     tarefas: { rotulo: 'Tarefas', icone: 'bi-check2-square', modulo: Tarefas },
     agenda:  { rotulo: 'Agenda',  icone: 'bi-calendar-event', modulo: Agenda },
     notas:   { rotulo: 'Notas',   icone: 'bi-journal-text',  modulo: Notas },
-    biblioteca: { rotulo: 'Biblioteca', icone: 'bi-folder2-open', modulo: Biblioteca }
+    biblioteca: { rotulo: 'Biblioteca', icone: 'bi-folder2-open', modulo: Biblioteca },
+    pareceres: { rotulo: 'Pareceres', icone: 'bi-file-earmark-text', modulo: Pareceres }
   };
 
   let escolas = [];

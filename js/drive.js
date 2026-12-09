@@ -44,6 +44,8 @@ const Drive = (() => {
 
   const excluir = id => chamar({ acao: 'excluir', id });
 
+  const mover = (id, caminho) => chamar({ acao: 'mover', id, caminho });
+
   const tamanho = b => {
     if (!b) return '';
     return b < 1048576 ? `${Math.max(1, Math.round(b / 1024))} KB` : `${(b / 1048576).toFixed(1)} MB`;
@@ -55,5 +57,5 @@ const Drive = (() => {
     <input id="f-arquivo" name="arquivo" type="file" class="form-control mb-1" ${obrigatorio ? 'required' : ''}>
     ${atual ? `<p class="small text-secondary mb-3">Atual: ${Utils.esc(atual)}</p>` : '<div class="mb-3"></div>'}`;
 
-  return { enviar, baixar, excluir, tamanho, campoArquivo };
+  return { enviar, baixar, excluir, mover, tamanho, campoArquivo };
 })();

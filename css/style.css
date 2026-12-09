@@ -150,3 +150,9 @@ summary.secao { cursor: pointer; }
 .link-corpo:hover .item-titulo { text-decoration: underline; }
 .ementa { font-size: .9rem; color: var(--ink-2); margin-top: 6px; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .chip-tipo { background: var(--accent-soft); color: var(--accent-dark); }
+
+/* ---------- Menu com 6 itens em telas estreitas ---------- */
+@media (max-width: 420px) {
+  #nav a { font-size: .68rem; }
+  #nav a i { font-size: 1.25rem; }
+}
