@@ -1,0 +1,178 @@
+const Agenda = (() => {
+  let aba = 'proximas';
+  let lista = [];
+  const selecionados = new Set();
+  const TIPOS = ['Circuito de Gestão', 'Reunião', 'Formação', 'Outro'];
+
+  const carregar = async () => {
+    const hoje = Utils.hojeISO();
+    let q = Db.client.from('agendamentos').select('*, escolas(nome)');
+    q = aba === 'proximas'
+      ? q.gte('data', hoje).order('data', { ascending: true }).order('hora_inicio', { ascending: true })
+      : q.lt('data', hoje).order('data', { ascending: false }).order('hora_inicio', { ascending: false }).limit(60);
+    const { data, error } = await q;
+    if (error) throw error;
+    return data;
+  };
+
+  const itemHtml = (a, { selecionavel = false, marcado = false } = {}) => {
+    const d = Utils.paraData(a.data);
+    return `
+      <li class="item item-agenda" data-id="${a.id}">
+        ${selecionavel ? `<input class="form-check-input item-check" type="checkbox" ${marcado ? 'checked' : ''} aria-label="Incluir no e-mail de veículo">` : ''}
+        <div class="data-bloco" aria-label="${Utils.fmtData(a.data)}">
+          <strong>${String(d.getDate()).padStart(2, '0')}</strong>
+          <span>${Utils.MESES_CURTOS[d.getMonth()]}</span>
+        </div>
+        <div class="item-corpo" data-acao="editar" role="button" tabindex="0">
+          <div class="item-titulo">${Utils.esc(Utils.escolaCurta(a.escolas?.nome))}</div>
+          <div class="item-meta">
+            <span><i class="bi bi-clock"></i> ${Utils.fmtHora(a.hora_inicio)} às ${Utils.fmtHora(a.hora_fim)}</span>
+            <span>${Utils.esc(a.finalidade)}</span>
+            <span class="chip">${Utils.esc(a.tipo)}</span>
+            ${a.data === Utils.hojeISO() ? '<span class="chip chip-destaque">Hoje</span>' : ''}
+            ${a.veiculo_solicitado ? '<span class="chip chip-ok"><i class="bi bi-check2"></i> Veículo solicitado</span>' : ''}
+          </div>
+        </div>
+      </li>`;
+  };
+
+  const formulario = (a, aoMudar) => {
+    const novo = !a;
+    const el = Modal.abrir({
+      titulo: novo ? 'Novo agendamento' : 'Editar agendamento',
+      corpo: `
+        <form id="f-ag" novalidate>
+          <label class="form-label" for="fa-escola">Escola</label>
+          <select id="fa-escola" name="escola_id" class="form-select mb-3" required>${App.opcoesEscolas(a?.escola_id, 'Selecione a escola', true)}</select>
+          <div class="row g-3 mb-3">
+            <div class="col-12 col-sm-4">
+              <label class="form-label" for="fa-data">Data</label>
+              <input id="fa-data" name="data" type="date" class="form-control" required value="${a?.data ?? ''}">
+            </div>
+            <div class="col-6 col-sm-4">
+              <label class="form-label" for="fa-ini">Início</label>
+              <input id="fa-ini" name="hora_inicio" type="time" class="form-control" required value="${Utils.horaInput(a?.hora_inicio)}">
+            </div>
+            <div class="col-6 col-sm-4">
+              <label class="form-label" for="fa-fim">Fim</label>
+              <input id="fa-fim" name="hora_fim" type="time" class="form-control" required value="${Utils.horaInput(a?.hora_fim)}">
+            </div>
+          </div>
+          <label class="form-label" for="fa-fin">Finalidade</label>
+          <input id="fa-fin" name="finalidade" class="form-control mb-3" placeholder="Ex.: Execução III" required value="${Utils.esc(a?.finalidade)}">
+          <label class="form-label" for="fa-tipo">Tipo</label>
+          <input id="fa-tipo" name="tipo" class="form-control mb-3" list="tipos-ag" value="${Utils.esc(a?.tipo ?? 'Circuito de Gestão')}">
+          <datalist id="tipos-ag">${TIPOS.map(t => `<option value="${t}">`).join('')}</datalist>
+          <label class="form-label" for="fa-obs">Observações</label>
+          <textarea id="fa-obs" name="observacoes" class="form-control" rows="2">${Utils.esc(a?.observacoes)}</textarea>
+        </form>`,
+      aoSalvar: async root => {
+        const f = root.querySelector('#f-ag');
+        const obrigatorios = ['escola_id', 'data', 'hora_inicio', 'hora_fim', 'finalidade'];
+        const falta = obrigatorios.find(n => !f[n].value.trim());
+        if (falta) { f[falta].focus(); Utils.toast('Preencha escola, data, horário e finalidade.', 'erro'); return false; }
+        if (f.hora_fim.value <= f.hora_inicio.value) { f.hora_fim.focus(); Utils.toast('O horário final deve ser depois do inicial.', 'erro'); return false; }
+        const dados = {
+          escola_id: f.escola_id.value,
+          data: f.data.value,
+          hora_inicio: f.hora_inicio.value,
+          hora_fim: f.hora_fim.value,
+          finalidade: f.finalidade.value.trim(),
+          tipo: f.tipo.value.trim() || 'Circuito de Gestão',
+          observacoes: f.observacoes.value.trim() || null
+        };
+        const q = novo ? Db.client.from('agendamentos').insert(dados) : Db.client.from('agendamentos').update(dados).eq('id', a.id);
+        const { error } = await q;
+        if (error) throw error;
+        Utils.toast(novo ? 'Agendamento criado.' : 'Agendamento atualizado.');
+        aoMudar();
+      },
+      aoExcluir: novo ? null : async () => {
+        const { error } = await Db.client.from('agendamentos').delete().eq('id', a.id);
+        if (error) throw error;
+        Utils.toast('Agendamento excluído.');
+        aoMudar();
+      }
+    });
+    setTimeout(() => el.querySelector('#fa-escola')?.focus(), 300);
+  };
+
+  const render = async view => {
+    lista = await carregar();
+    const proximas = aba === 'proximas';
+    const idsAtuais = new Set(lista.map(a => a.id));
+    [...selecionados].forEach(id => { if (!idsAtuais.has(id)) selecionados.delete(id); });
+
+    view.innerHTML = `
+      <div class="cabecalho">
+        <h1>Agenda</h1>
+        <button class="btn btn-primary" id="novo-ag"><i class="bi bi-plus-lg"></i> Novo agendamento</button>
+      </div>
+      <div class="abas" role="tablist">
+        <button role="tab" class="${proximas ? 'ativa' : ''}" data-aba="proximas" aria-selected="${proximas}">Próximas</button>
+        <button role="tab" class="${!proximas ? 'ativa' : ''}" data-aba="anteriores" aria-selected="${!proximas}">Anteriores</button>
+      </div>
+      ${proximas && lista.length ? `
+        <div class="barra-email">
+          <button class="btn btn-sm btn-light" id="sel-pendentes">Selecionar sem veículo solicitado</button>
+          <button class="btn btn-sm btn-primary" id="gerar-email" ${selecionados.size ? '' : 'disabled'}>
+            <i class="bi bi-envelope"></i> Gerar e-mail de veículo <span id="qtd-sel">(${selecionados.size})</span>
+          </button>
+        </div>` : ''}
+      ${lista.length
+        ? `<ul class="lista">${lista.map(a => itemHtml(a, { selecionavel: proximas, marcado: selecionados.has(a.id) })).join('')}</ul>`
+        : Utils.vazio(proximas ? 'Nenhuma visita agendada.' : 'Sem registros anteriores.', proximas ? 'Use “Novo agendamento” para marcar uma visita.' : '')}`;
+
+    const recarregar = () => render(view);
+    const atualizarBarra = () => {
+      const b = view.querySelector('#gerar-email');
+      if (!b) return;
+      b.disabled = !selecionados.size;
+      view.querySelector('#qtd-sel').textContent = `(${selecionados.size})`;
+    };
+
+    view.querySelector('#novo-ag').onclick = () => formulario(null, recarregar);
+    view.querySelectorAll('.abas button').forEach(b => {
+      b.onclick = () => { aba = b.dataset.aba; selecionados.clear(); recarregar(); };
+    });
+
+    view.querySelectorAll('.item').forEach(li => {
+      const a = lista.find(x => x.id === li.dataset.id);
+      const chk = li.querySelector('.item-check');
+      if (chk) chk.addEventListener('change', () => {
+        chk.checked ? selecionados.add(a.id) : selecionados.delete(a.id);
+        atualizarBarra();
+      });
+      const corpo = li.querySelector('[data-acao="editar"]');
+      const abrirEdicao = () => formulario(a, recarregar);
+      corpo.addEventListener('click', abrirEdicao);
+      corpo.addEventListener('keydown', e => { if (e.key === 'Enter') abrirEdicao(); });
+    });
+
+    const btnSel = view.querySelector('#sel-pendentes');
+    if (btnSel) btnSel.onclick = () => {
+      selecionados.clear();
+      lista.filter(a => !a.veiculo_solicitado).forEach(a => selecionados.add(a.id));
+      view.querySelectorAll('.item').forEach(li => {
+        const chk = li.querySelector('.item-check');
+        if (chk) chk.checked = selecionados.has(li.dataset.id);
+      });
+      atualizarBarra();
+    };
+
+    const btnEmail = view.querySelector('#gerar-email');
+    if (btnEmail) btnEmail.onclick = () => {
+      const ags = lista.filter(a => selecionados.has(a.id));
+      if (!ags.length) return;
+      Email.abrir(ags, async ids => {
+        const { error } = await Db.client.from('agendamentos').update({ veiculo_solicitado: true }).in('id', ids);
+        if (error) throw error;
+        selecionados.clear();
+        recarregar();
+      });
+    };
+  };
+
+  return { render, itemHtml };
+})();
