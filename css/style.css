@@ -142,3 +142,11 @@ summary.secao { cursor: pointer; }
 @media (min-width: 768px) { #toasts { bottom: 24px; } }
 
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+
+/* ---------- Biblioteca ---------- */
+.barra-aba { display: flex; justify-content: flex-end; margin-bottom: 12px; }
+.link-corpo { color: inherit; text-decoration: none; }
+.link-corpo .item-titulo i { font-size: .8rem; color: var(--accent); }
+.link-corpo:hover .item-titulo { text-decoration: underline; }
+.ementa { font-size: .9rem; color: var(--ink-2); margin-top: 6px; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.chip-tipo { background: var(--accent-soft); color: var(--accent-dark); }

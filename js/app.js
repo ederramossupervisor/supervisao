@@ -3,7 +3,8 @@ const App = (() => {
     hoje:    { rotulo: 'Hoje',    icone: 'bi-house-door',    modulo: Hoje },
     tarefas: { rotulo: 'Tarefas', icone: 'bi-check2-square', modulo: Tarefas },
     agenda:  { rotulo: 'Agenda',  icone: 'bi-calendar-event', modulo: Agenda },
-    notas:   { rotulo: 'Notas',   icone: 'bi-journal-text',  modulo: Notas }
+    notas:   { rotulo: 'Notas',   icone: 'bi-journal-text',  modulo: Notas },
+    biblioteca: { rotulo: 'Biblioteca', icone: 'bi-folder2-open', modulo: Biblioteca }
   };
 
   let escolas = [];

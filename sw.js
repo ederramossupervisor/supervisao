@@ -1,8 +1,9 @@
-const VERSAO = 'supervisao-v1';
+const VERSAO = 'supervisao-v2';
 const SHELL = [
   './', 'index.html', 'manifest.json', 'css/style.css',
   'js/config.js', 'js/utils.js', 'js/db.js', 'js/auth.js', 'js/email.js',
-  'js/tarefas.js', 'js/notas.js', 'js/agenda.js', 'js/hoje.js', 'js/app.js'
+  'js/tarefas.js', 'js/notas.js', 'js/agenda.js', 'js/hoje.js',
+  'js/drive.js', 'js/links.js', 'js/legislacoes.js', 'js/modelos.js', 'js/biblioteca.js', 'js/app.js'
 ];
 const CDN = ['cdn.jsdelivr.net', 'fonts.googleapis.com', 'fonts.gstatic.com'];
 
