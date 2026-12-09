@@ -1,6 +1,7 @@
-const VERSAO = 'supervisao-v4';
+const VERSAO = 'supervisao-v5';
 const SHELL = [
   './', 'index.html', 'manifest.json', 'css/style.css',
+  'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png', 'icons/apple-touch-icon.png', 'icons/favicon-32.png',
   'js/config.js', 'js/utils.js', 'js/db.js', 'js/auth.js', 'js/email.js',
   'js/tarefas.js', 'js/notas.js', 'js/agenda.js', 'js/hoje.js',
   'js/drive.js', 'js/links.js', 'js/edocs.js', 'js/legislacoes.js', 'js/modelos.js', 'js/biblioteca.js', 'js/pareceres.js', 'js/app.js'
