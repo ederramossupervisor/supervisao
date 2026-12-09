@@ -28,23 +28,82 @@ const Drive = (() => {
     return chamar({ acao: 'upload', caminho, nome: arquivo.name, mime: arquivo.type, base64 });
   };
 
-  const baixar = async (id, nomeFallback = 'arquivo') => {
-    Utils.toast('Baixando…');
+  // Busca o arquivo pelo Apps Script e devolve um endereço temporário (blob:) para o navegador
+  const blobDe = async id => {
     const r = await chamar({ acao: 'download', id });
     const bytes = Uint8Array.from(atob(r.base64), c => c.charCodeAt(0));
     const url = URL.createObjectURL(new Blob([bytes], { type: r.mime }));
+    setTimeout(() => URL.revokeObjectURL(url), 10 * 60 * 1000);
+    return { url, nome: r.nome, mime: r.mime };
+  };
+
+  const baixar = async (id, nomeFallback = 'arquivo') => {
+    Utils.toast('Baixando…');
+    const { url, nome } = await blobDe(id);
     const a = document.createElement('a');
     a.href = url;
-    a.download = r.nome || nomeFallback;
+    a.download = nome || nomeFallback;
     document.body.appendChild(a);
     a.click();
     a.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 10000);
+  };
+
+  // Tipos que o navegador mostra sozinho; os demais (Word, Excel…) abrem na visualização do Drive
+  const mostravel = (mime, nome) =>
+    /^(application\/pdf|image\/(png|jpe?g|gif|webp)|text\/plain)/i.test(mime || '') ||
+    /\.(pdf|png|jpe?g|gif|webp|txt)$/i.test(nome || '');
+
+  const visualizadorInterno = ({ url, nome, mime }) => {
+    const imagem = /^image\//i.test(mime) || /\.(png|jpe?g|gif|webp)$/i.test(nome);
+    Modal.abrir({
+      titulo: nome,
+      corpo: imagem
+        ? `<img src="${url}" alt="${Utils.esc(nome)}" class="img-fluid d-block mx-auto">`
+        : `<iframe class="visualizador" src="${url}" title="${Utils.esc(nome)}"></iframe>`,
+      rodape: `<a class="btn btn-light me-auto" href="${url}" download="${Utils.esc(nome)}"><i class="bi bi-download"></i> Baixar</a>
+               <button type="button" class="btn btn-primary" data-bs-dismiss="modal">Fechar</button>`
+    });
+  };
+
+  const ver = async (id, mime, nome) => {
+    if (!mostravel(mime, nome)) {
+      window.open(`https://drive.google.com/file/d/${encodeURIComponent(id)}/view`, '_blank', 'noopener');
+      return;
+    }
+    // Abre a janela já no clique, antes da espera, para o navegador não bloquear
+    const janela = window.open('', '_blank');
+    try {
+      Utils.toast('Abrindo…');
+      const arq = await blobDe(id);
+      if (janela) janela.location.href = arq.url;
+      else visualizadorInterno(arq);
+    } catch (e) {
+      janela?.close();
+      throw e;
+    }
   };
 
   const excluir = id => chamar({ acao: 'excluir', id });
 
   const mover = (id, caminho) => chamar({ acao: 'mover', id, caminho });
+
+  // Botões "Ver" e "Baixar" de um documento da lista
+  const botoesHtml = titulo => `
+    <div class="acoes">
+      <button class="btn btn-sm btn-light" data-acao="ver" aria-label="Ver ${Utils.esc(titulo)}" title="Ver"><i class="bi bi-eye"></i></button>
+      <button class="btn btn-sm btn-primary" data-acao="baixar" aria-label="Baixar ${Utils.esc(titulo)}" title="Baixar"><i class="bi bi-download"></i></button>
+    </div>`;
+
+  const ligarBotoes = (li, reg) => {
+    [['ver', () => ver(reg.drive_file_id, reg.mime_type, reg.nome_arquivo)],
+     ['baixar', () => baixar(reg.drive_file_id, reg.nome_arquivo)]].forEach(([acao, fn]) => {
+      const bt = li.querySelector(`[data-acao="${acao}"]`);
+      bt.addEventListener('click', async () => {
+        bt.disabled = true;
+        try { await fn(); } catch (e) { Utils.erro(e); } finally { bt.disabled = false; }
+      });
+    });
+  };
 
   const tamanho = b => {
     if (!b) return '';
@@ -57,5 +116,5 @@ const Drive = (() => {
     <input id="f-arquivo" name="arquivo" type="file" class="form-control mb-1" ${obrigatorio ? 'required' : ''}>
     ${atual ? `<p class="small text-secondary mb-3">Atual: ${Utils.esc(atual)}</p>` : '<div class="mb-3"></div>'}`;
 
-  return { enviar, baixar, excluir, mover, tamanho, campoArquivo };
+  return { enviar, baixar, ver, excluir, mover, tamanho, campoArquivo, botoesHtml, ligarBotoes };
 })();

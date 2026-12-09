@@ -29,7 +29,7 @@ const Modelos = (() => {
         </div>
         ${m.descricao ? `<div class="ementa">${Utils.esc(m.descricao)}</div>` : ''}
       </div>
-      <button class="btn btn-sm btn-primary" data-acao="baixar" aria-label="Baixar ${Utils.esc(m.titulo)}"><i class="bi bi-download"></i></button>
+      ${Drive.botoesHtml(m.titulo)}
     </li>`;
 
   const formulario = (m, aoMudar) => {
@@ -108,11 +108,7 @@ const Modelos = (() => {
         const abrirEdicao = () => formulario(m, recarregar);
         corpo.addEventListener('click', abrirEdicao);
         corpo.addEventListener('keydown', e => { if (e.key === 'Enter') abrirEdicao(); });
-        const bt = li.querySelector('[data-acao="baixar"]');
-        bt.addEventListener('click', async () => {
-          bt.disabled = true;
-          try { await Drive.baixar(m.drive_file_id, m.nome_arquivo); } catch (e) { Utils.erro(e); } finally { bt.disabled = false; }
-        });
+        Drive.ligarBotoes(li, m);
       });
     };
 
