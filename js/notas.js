@@ -60,7 +60,11 @@ const Notas = (() => {
         aoMudar();
       }
     });
-    audio = AudioNota.montar(el.querySelector('#fn-audios'), n?.audios ?? []);
+    audio = AudioNota.montar(el.querySelector('#fn-audios'), n?.audios ?? [], texto => {
+      const campo = el.querySelector('#fn-conteudo');
+      campo.value = campo.value.trim() ? `${campo.value.trim()}\n\n${texto}` : texto;
+      campo.scrollTop = campo.scrollHeight;
+    });
 
     // Evita perder uma gravação ao tocar fora da janela
     const aoFechar = e => {
