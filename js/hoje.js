@@ -33,10 +33,10 @@ const Hoje = (() => {
       ${le.data.length ? `<h2 class="secao">Lembretes de hoje</h2><ul class="lista">${le.data.map(Lembretes.itemHtml).join('')}</ul><div class="rodape-secao"><span></span><a href="#lembretes">Ver lembretes</a></div>` : ''}
 
       <h2 class="secao">Tarefas pendentes</h2>
-      ${ta.data.length ? `<ul class="lista">${ta.data.map(Tarefas.itemHtml).join('')}</ul>` : Utils.vazio('Tudo em dia.', 'Nenhuma tarefa pendente.')}
+      <div id="hoje-tarefas">${ta.data.length ? `<ul class="lista">${ta.data.map(Tarefas.itemHtml).join('')}</ul>` : Utils.vazio('Tudo em dia.', 'Nenhuma tarefa pendente.')}</div>
       <div class="rodape-secao"><span></span><a href="#tarefas">Ver todas as tarefas</a></div>`;
 
-    Tarefas.ligar(view, ta.data, () => render(view));
+    Tarefas.ligar(view.querySelector('#hoje-tarefas'), ta.data, () => render(view));
   };
 
   return { render };

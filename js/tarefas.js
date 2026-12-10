@@ -42,6 +42,7 @@ const Tarefas = (() => {
   const ligar = (container, lista, aoMudar) => {
     container.querySelectorAll('.item').forEach(li => {
       const t = lista.find(x => x.id === li.dataset.id);
+      if (!t) return;
       li.querySelector('.item-check').addEventListener('change', async e => {
         try { await alternar(t.id, e.target.checked); aoMudar(); } catch (err) { Utils.erro(err); e.target.checked = !e.target.checked; }
       });
