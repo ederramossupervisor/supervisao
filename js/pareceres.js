@@ -168,6 +168,20 @@ const Pareceres = (() => {
 
     view.querySelector('#novo-par').onclick = () => formulario(null, recarregar);
     view.querySelector('#lote-par').onclick = () => LotePareceres.abrir(recarregar);
+
+    // Arrastar arquivos para a tela abre a importação em lote já com eles
+    // (atribuição direta, para não acumular handlers a cada render)
+    const temArquivos = e => [...(e.dataTransfer?.types ?? [])].includes('Files');
+    const ativa = () => location.hash === '#pareceres';
+    view.ondragover = e => { if (ativa() && temArquivos(e)) { e.preventDefault(); view.classList.add('arrastando'); } };
+    view.ondragleave = e => { if (!e.relatedTarget || !view.contains(e.relatedTarget)) view.classList.remove('arrastando'); };
+    view.ondrop = e => {
+      view.classList.remove('arrastando');
+      if (!ativa() || !temArquivos(e)) return;
+      e.preventDefault();
+      LotePareceres.abrir(recarregar, [...e.dataTransfer.files]);
+    };
+
     view.querySelector('#fp-busca').oninput = e => { f.busca = e.target.value; desenhar(); };
     [['escola', '#fp-f-escola'], ['tema', '#fp-f-tema'], ['ano', '#fp-f-ano']].forEach(([k, sel]) => {
       view.querySelector(sel).onchange = e => { f[k] = e.target.value; desenhar(); };
