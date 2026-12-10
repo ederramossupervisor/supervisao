@@ -197,3 +197,9 @@ summary.secao { cursor: pointer; }
 
 /* Arrastar arquivos */
 #view.arrastando, .modal-body.arrastando { outline: 2px dashed var(--ink-2); outline-offset: -6px; }
+
+/* Áudios das notas */
+.audios { list-style: none; padding: 0; margin: 0 0 8px; }
+.audios li { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 8px; }
+.audios audio { flex: 1 1 220px; min-width: 0; height: 40px; }
+.btn.gravando { color: #9B2C1F; border-color: #9B2C1F; }
