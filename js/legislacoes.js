@@ -8,6 +8,7 @@ const Legislacoes = (() => {
     revoga:         { ativo: 'Revoga',          passivo: 'Revogada por' },
     revoga_parcial: { ativo: 'Revoga em parte', passivo: 'Revogada em parte por' },
     altera:         { ativo: 'Altera',          passivo: 'Alterada por' },
+    retifica:       { ativo: 'Retifica',         passivo: 'Retificado por' },
     regulamenta:    { ativo: 'Regulamenta',     passivo: 'Regulamentada por' },
     complementa:    { ativo: 'Complementa',     passivo: 'Complementada por' },
     prorroga:       { ativo: 'Prorroga',        passivo: 'Prorrogada por' },
