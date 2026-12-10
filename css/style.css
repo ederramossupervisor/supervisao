@@ -174,3 +174,12 @@ summary.secao { cursor: pointer; }
 .texto-ok { color: var(--ok); font-weight: 700; }
 .lote-avisos { display: flex; flex-direction: column; gap: 2px; font-size: .82rem; color: var(--ink-2); margin-top: 6px; }
 .lote-avisos:empty { display: none; }
+
+/* ---------- Lembretes e avisos ---------- */
+.topo-acoes { display: flex; gap: 8px; align-items: center; }
+.cartao { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 16px; margin-bottom: 16px; }
+.cartao .secao { margin-top: 0; }
+.linha-config { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+.linha-config:last-of-type { border-bottom: 0; }
+.linha-config .form-select { width: auto; flex-shrink: 0; }
+.form-switch .form-check-input { width: 2.4rem; height: 1.3rem; }

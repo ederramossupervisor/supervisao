@@ -5,7 +5,8 @@ const App = (() => {
     agenda:  { rotulo: 'Agenda',  icone: 'bi-calendar-event', modulo: Agenda },
     notas:   { rotulo: 'Notas',   icone: 'bi-journal-text',  modulo: Notas },
     biblioteca: { rotulo: 'Biblioteca', icone: 'bi-folder2-open', modulo: Biblioteca },
-    pareceres: { rotulo: 'Pareceres', icone: 'bi-file-earmark-text', modulo: Pareceres }
+    pareceres: { rotulo: 'Pareceres', icone: 'bi-file-earmark-text', modulo: Pareceres },
+    lembretes: { rotulo: 'Lembretes', icone: 'bi-bell', modulo: Lembretes, nav: false }
   };
 
   let escolas = [];
@@ -23,7 +24,7 @@ const App = (() => {
     escolas.map(e => `<option value="${e.id}" ${e.id === selecionada ? 'selected' : ''}>${Utils.esc(e.nome)}</option>`).join('');
 
   const desenharNav = () => {
-    document.getElementById('nav').innerHTML = Object.entries(ROTAS).map(([id, r]) =>
+    document.getElementById('nav').innerHTML = Object.entries(ROTAS).filter(([, r]) => r.nav !== false).map(([id, r]) =>
       `<a href="#${id}" data-rota="${id}"><i class="bi ${r.icone}"></i><span>${r.rotulo}</span></a>`).join('');
   };
 

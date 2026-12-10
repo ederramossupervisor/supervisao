@@ -1,9 +1,9 @@
-const VERSAO = 'supervisao-v5';
+const VERSAO = 'supervisao-v6';
 const SHELL = [
   './', 'index.html', 'manifest.json', 'css/style.css',
   'js/config.js', 'js/utils.js', 'js/db.js', 'js/auth.js', 'js/email.js',
   'js/tarefas.js', 'js/notas.js', 'js/agenda.js', 'js/hoje.js',
-  'js/drive.js', 'js/links.js', 'js/edocs.js', 'js/legislacoes.js', 'js/leitura.js', 'js/lote.js', 'js/modelos.js', 'js/biblioteca.js', 'js/pareceres.js', 'js/app.js'
+  'js/drive.js', 'js/links.js', 'js/edocs.js', 'js/legislacoes.js', 'js/leitura.js', 'js/lote.js', 'js/modelos.js', 'js/biblioteca.js', 'js/pareceres.js', 'js/notificacoes.js', 'js/lembretes.js', 'js/app.js'
 ];
 const CDN = ['cdn.jsdelivr.net', 'fonts.googleapis.com', 'fonts.gstatic.com'];
 
@@ -47,4 +47,31 @@ self.addEventListener('fetch', e => {
     );
   }
   // Supabase e demais: não intercepta
+});
+
+// ---------- Notificações push ----------
+self.addEventListener('push', e => {
+  let d = {};
+  try { d = e.data ? e.data.json() : {}; } catch (_) { d = { body: e.data ? e.data.text() : '' }; }
+  e.waitUntil(self.registration.showNotification(d.title || 'Supervisão', {
+    body: d.body || '',
+    icon: 'icons/icon-192.png',
+    tag: d.tag || undefined,
+    data: { url: d.url || './#hoje' }
+  }));
+});
+
+self.addEventListener('notificationclick', e => {
+  e.notification.close();
+  const alvo = new URL((e.notification.data && e.notification.data.url) || './', self.registration.scope).href;
+  e.waitUntil(
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(janelas => {
+      for (const j of janelas) {
+        if (j.url.startsWith(self.registration.scope)) {
+          return j.focus().then(c => (c && c.navigate ? c.navigate(alvo).catch(() => c) : c));
+        }
+      }
+      return self.clients.openWindow(alvo);
+    })
+  );
 });
