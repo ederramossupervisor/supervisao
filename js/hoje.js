@@ -18,10 +18,14 @@ const Hoje = (() => {
 
     const semVeiculo = ag.data.filter(a => !a.veiculo_solicitado).length;
 
+    const avisoCircuito = await Circuito.aviso().catch(e => { console.error(e); return ''; });
+
     view.innerHTML = `
       <div class="cabecalho">
         <h1 class="data-hoje">${Utils.dataLonga(new Date())}</h1>
       </div>
+
+      ${avisoCircuito}
 
       <h2 class="secao">Próximas visitas</h2>
       ${ag.data.length ? `<ul class="lista">${ag.data.map(a => Agenda.itemHtml(a)).join('')}</ul>` : Utils.vazio('Nenhuma visita agendada.')}

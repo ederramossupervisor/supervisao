@@ -85,6 +85,8 @@ const Agenda = (() => {
               <input id="fa-fim" name="hora_fim" type="time" class="form-control" required value="${Utils.horaInput(a?.hora_fim)}">
             </div>
           </div>
+          <label class="form-label" for="fa-vt">VT do Circuito</label>
+          <select id="fa-vt" name="vt_id" class="form-select mb-3"><option value="${a?.vt_id ?? ''}">${a?.vt_id ? 'Carregando…' : 'Não é VT do Circuito'}</option></select>
           <label class="form-label" for="fa-fin">Finalidade</label>
           <input id="fa-fin" name="finalidade" class="form-control mb-3" placeholder="Ex.: Execução III" required value="${Utils.esc(a?.finalidade)}">
           <label class="form-label" for="fa-tipo">Tipo</label>
@@ -109,6 +111,7 @@ const Agenda = (() => {
         if (f.hora_fim.value <= f.hora_inicio.value) { f.hora_fim.focus(); Utils.toast('O horário final deve ser depois do inicial.', 'erro'); return false; }
         const dados = {
           escola_id: f.escola_id.value,
+          vt_id: f.vt_id.value || null,
           data: f.data.value,
           hora_inicio: f.hora_inicio.value,
           hora_fim: f.hora_fim.value,
@@ -131,6 +134,7 @@ const Agenda = (() => {
         aoMudar();
       }
     });
+    Circuito.ligarSelect(el.querySelector('#f-ag'), a?.vt_id);
     setTimeout(() => el.querySelector('#fa-escola')?.focus(), 300);
   };
 

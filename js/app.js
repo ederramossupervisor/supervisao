@@ -6,6 +6,7 @@ const App = (() => {
     notas:   { rotulo: 'Notas',   icone: 'bi-journal-text',  modulo: Notas },
     biblioteca: { rotulo: 'Biblioteca', icone: 'bi-folder2-open', modulo: Biblioteca },
     pareceres: { rotulo: 'Pareceres', icone: 'bi-file-earmark-text', modulo: Pareceres },
+    circuito: { rotulo: 'Circuito', icone: 'bi-flag', modulo: Circuito, nav: false },
     lembretes: { rotulo: 'Lembretes', icone: 'bi-bell', modulo: Lembretes, nav: false }
   };
 
