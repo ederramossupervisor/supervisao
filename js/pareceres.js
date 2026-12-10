@@ -128,7 +128,10 @@ const Pareceres = (() => {
     view.innerHTML = `
       <div class="cabecalho">
         <h1>Pareceres pedagógicos</h1>
-        <button class="btn btn-primary" id="novo-par"><i class="bi bi-plus-lg"></i> Novo parecer</button>
+        <div class="d-flex flex-wrap gap-2">
+          <button class="btn btn-light" id="lote-par"><i class="bi bi-files"></i> Importar em lote</button>
+          <button class="btn btn-primary" id="novo-par"><i class="bi bi-plus-lg"></i> Novo parecer</button>
+        </div>
       </div>
       <div class="filtros">
         <input id="fp-busca" type="search" class="form-control form-control-sm" placeholder="Buscar por título ou observação" value="${Utils.esc(f.busca)}" aria-label="Buscar">
@@ -164,6 +167,7 @@ const Pareceres = (() => {
     };
 
     view.querySelector('#novo-par').onclick = () => formulario(null, recarregar);
+    view.querySelector('#lote-par').onclick = () => LotePareceres.abrir(recarregar);
     view.querySelector('#fp-busca').oninput = e => { f.busca = e.target.value; desenhar(); };
     [['escola', '#fp-f-escola'], ['tema', '#fp-f-tema'], ['ano', '#fp-f-ano']].forEach(([k, sel]) => {
       view.querySelector(sel).onchange = e => { f[k] = e.target.value; desenhar(); };
@@ -171,5 +175,5 @@ const Pareceres = (() => {
     desenhar();
   };
 
-  return { render };
+  return { render, existentes: () => cache, TEMAS };
 })();
