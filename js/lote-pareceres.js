@@ -8,6 +8,20 @@ const LotePareceres = (() => {
   let linhas = [];
   let escolas = [];
 
+  const injetarEstilo = () => {
+    if (document.getElementById('estilo-lote-par')) return;
+    const st = document.createElement('style');
+    st.id = 'estilo-lote-par';
+    st.textContent = `
+      .dropzone { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 28px 16px; margin-bottom: 8px;
+        border: 2px dashed var(--line); border-radius: 8px; text-align: center; cursor: pointer; color: var(--ink-2); background: var(--surface); }
+      .dropzone i { font-size: 2rem; line-height: 1; }
+      .dropzone.sobre { border-color: currentColor; color: var(--ink); }
+      .modal-body.sobre { outline: 2px dashed var(--ink-2); outline-offset: -8px; }
+      #view.arrastando { outline: 2px dashed var(--ink-2); outline-offset: -6px; }`;
+    document.head.appendChild(st);
+  };
+
   const norm = s => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '')
     .toLowerCase().replace(/[:;,.]/g, ' ').replace(/\s+/g, ' ').trim();
 
@@ -104,7 +118,8 @@ const LotePareceres = (() => {
     if (l.status === 'ok') box.querySelectorAll('input, select').forEach(c => { c.disabled = true; });
   };
 
-  const abrir = async aoConcluir => {
+  const abrir = async (aoConcluir, arquivosIniciais = []) => {
+    injetarEstilo();
     linhas = [];
     let salvouAlgo = false;
 
@@ -118,8 +133,12 @@ const LotePareceres = (() => {
       titulo: 'Importar pareceres em lote',
       corpo: `
         <div id="lote-corpo">
-          <label class="form-label" for="lote-arquivos">Escolha os arquivos (até ${MAX_ARQUIVOS})</label>
-          <input id="lote-arquivos" type="file" class="form-control mb-2" multiple>
+          <label class="dropzone" id="lote-drop" for="lote-arquivos">
+            <i class="bi bi-cloud-arrow-up"></i>
+            <strong>Arraste os arquivos aqui</strong>
+            <span class="small">ou clique para escolher (até ${MAX_ARQUIVOS})</span>
+          </label>
+          <input id="lote-arquivos" type="file" class="d-none" multiple>
           <p class="small text-secondary mb-0">O sistema lê o nome de cada arquivo (<strong>Tipo_Escola_Assunto</strong>) para sugerir tema, escola e título. Você revisa tudo antes de salvar.</p>
         </div>`,
       rodape: `
@@ -130,6 +149,9 @@ const LotePareceres = (() => {
     el.querySelector('.modal-dialog').classList.add('modal-xl');
     el.addEventListener('hidden.bs.modal', () => {
       el.querySelector('.modal-dialog').classList.remove('modal-xl');
+      const mb = el.querySelector('.modal-body');
+      mb.ondragover = mb.ondragleave = mb.ondrop = null;
+      mb.classList.remove('sobre');
       if (salvouAlgo) aoConcluir();
     }, { once: true });
 
@@ -188,19 +210,49 @@ const LotePareceres = (() => {
       area.addEventListener('change', atualizarCampo);
     };
 
-    // 1) escolher os arquivos e ler os nomes
-    el.querySelector('#lote-arquivos').addEventListener('change', e => {
-      const todos = [...e.target.files];
-      if (!todos.length) return;
-      if (todos.length > MAX_ARQUIVOS) Utils.toast(`Só os primeiros ${MAX_ARQUIVOS} arquivos foram considerados.`, 'erro');
-      linhas = todos.slice(0, MAX_ARQUIVOS).map(a => ({
+    // 1) receber os arquivos (botão, arrastar ou vindos da tela) e ler os nomes
+    const processar = lista => {
+      const novos = [...lista].filter(a => a.size > 0 || a.name);
+      if (!novos.length) return;
+      const jaTem = new Set(linhas.map(l => `${l.arquivo.name}|${l.arquivo.size}`));
+      const unicos = novos.filter(a => !jaTem.has(`${a.name}|${a.size}`));
+      const vagas = MAX_ARQUIVOS - linhas.length;
+      if (unicos.length > vagas) Utils.toast(`Limite de ${MAX_ARQUIVOS} arquivos por vez. Os excedentes foram ignorados.`, 'erro');
+      const novasLinhas = unicos.slice(0, Math.max(vagas, 0)).map(a => ({
         arquivo: a, incluir: true, status: 'pendente', erro: '', duplicado: false,
         data_documento: Utils.hojeISO(), ...analisar(a)
       }));
+      if (!novasLinhas.length) return;
+      linhas = linhas.concat(novasLinhas);
       marcarDuplicados();
-      linhas.forEach(l => { if (l.duplicado) l.incluir = false; });
+      novasLinhas.forEach(l => { if (l.duplicado) l.incluir = false; });
       desenharRevisao();
-    });
+    };
+
+    el.querySelector('#lote-arquivos').addEventListener('change', e => processar(e.target.files));
+
+    const alvo = el.querySelector('.modal-body');
+    const temArquivos = e => [...(e.dataTransfer?.types ?? [])].includes('Files');
+    alvo.ondragover = e => {
+      if (!temArquivos(e)) return;
+      e.preventDefault();
+      alvo.classList.add('sobre');
+      el.querySelector('#lote-drop')?.classList.add('sobre');
+    };
+    alvo.ondragleave = e => {
+      if (e.relatedTarget && alvo.contains(e.relatedTarget)) return;
+      alvo.classList.remove('sobre');
+      el.querySelector('#lote-drop')?.classList.remove('sobre');
+    };
+    alvo.ondrop = e => {
+      if (!temArquivos(e)) return;
+      e.preventDefault();
+      alvo.classList.remove('sobre');
+      el.querySelector('#lote-drop')?.classList.remove('sobre');
+      processar(e.dataTransfer.files);
+    };
+
+    if (arquivosIniciais.length) processar(arquivosIniciais);
 
     // 2) salvar um por vez, sem parar nos erros
     btnSalvar.onclick = async () => {
