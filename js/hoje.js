@@ -41,6 +41,7 @@ const Hoje = (() => {
       <div class="rodape-secao"><span></span><a href="#tarefas">Ver todas as tarefas</a></div>`;
 
     Agenda.ligarVeiculo(view, ag.data, () => render(view));
+    Agenda.ligarNotas(view, ag.data);
     Tarefas.ligar(view.querySelector('#hoje-tarefas'), ta.data, () => render(view));
   };
 

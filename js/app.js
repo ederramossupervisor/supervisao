@@ -13,11 +13,21 @@ const App = (() => {
   let escolas = [];
   let logado = false;
 
+  // Guarda a lista no aparelho para os formulários funcionarem sem internet
   const carregarEscolas = async () => {
     const { data, error } = await Db.client.from('escolas').select('*').eq('ativa', true).order('nome');
-    if (error) throw error;
+    if (error) {
+      let guardadas = null;
+      try { guardadas = JSON.parse(localStorage.getItem('escolas-lista')); } catch (_) {}
+      if (!guardadas) throw error;
+      escolas = guardadas;
+      return;
+    }
     escolas = data;
+    try { localStorage.setItem('escolas-lista', JSON.stringify(data)); } catch (_) {}
   };
+
+  const nomeEscola = id => escolas.find(e => e.id === id)?.nome ?? '';
 
   // <option> das escolas; "vazio" é o texto da opção sem valor
   const opcoesEscolas = (selecionada, vazio = 'Todas', obrigatorio = false) =>
@@ -51,6 +61,15 @@ const App = (() => {
     }
   };
 
+  // Notas guardadas sem internet: envia quando a conexão voltar
+  const enviarPendentes = async () => {
+    if (!logado) return;
+    const n = await FilaNotas.sincronizar().catch(() => 0);
+    if (!n) return;
+    Utils.toast(`${n} ${n > 1 ? 'notas enviadas' : 'nota enviada'}.`);
+    if (location.hash === '#notas') render();
+  };
+
   const mostrar = app => {
     document.getElementById('app-view').hidden = !app;
     document.getElementById('login-view').hidden = app;
@@ -63,6 +82,7 @@ const App = (() => {
       desenharNav();
       try { await carregarEscolas(); } catch (e) { Utils.erro(e); }
       render();
+      enviarPendentes();
     } else if (!s) {
       logado = false;
       mostrar(false);
@@ -96,6 +116,7 @@ const App = (() => {
     }));
     ligarLogin();
     window.addEventListener('hashchange', () => { if (logado) render(); });
+    window.addEventListener('online', enviarPendentes);
     if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(console.error);
 
     await aplicarSessao(await Auth.sessao());
@@ -103,7 +124,7 @@ const App = (() => {
     Auth.aoMudar(s => setTimeout(() => aplicarSessao(s), 0));
   };
 
-  return { iniciar, opcoesEscolas };
+  return { iniciar, opcoesEscolas, nomeEscola };
 })();
 
 document.addEventListener('DOMContentLoaded', App.iniciar);

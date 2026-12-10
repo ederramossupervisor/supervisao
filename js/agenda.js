@@ -39,6 +39,7 @@ const Agenda = (() => {
             ${veic && a.veiculo_solicitado && !a.cancelado ? '<span class="chip chip-ok"><i class="bi bi-check2"></i> Veículo solicitado</span>' : ''}
           </div>
         </div>
+        <button type="button" class="btn-nota" data-acao="nota" title="Nota desta visita" aria-label="Nota desta visita"><i class="bi bi-journal-text"></i></button>
         ${a.cancelado || !veic ? '' : `<button type="button" class="btn-veiculo ${a.veiculo_solicitado ? 'ok' : 'pendente'}" data-acao="veiculo"
           title="${a.veiculo_solicitado ? 'Veículo solicitado (clique para desmarcar)' : 'Veículo ainda não solicitado (clique para marcar como solicitado)'}"
           aria-label="${a.veiculo_solicitado ? 'Veículo solicitado' : 'Veículo não solicitado'}" aria-pressed="${!!a.veiculo_solicitado}">
@@ -63,6 +64,20 @@ const Agenda = (() => {
           Utils.toast(a.veiculo_solicitado ? 'Veículo desmarcado.' : 'Veículo marcado como solicitado.');
           aoMudar();
         } catch (err) { Utils.erro(err); btn.disabled = false; }
+      });
+    });
+  };
+
+  // Liga o botão de nota (abre ou cria a nota da visita)
+  const ligarNotas = (container, itens) => {
+    container.querySelectorAll('.item-agenda').forEach(li => {
+      const a = itens.find(x => x.id === li.dataset.id);
+      const btn = li.querySelector('[data-acao="nota"]');
+      if (!a || !btn) return;
+      btn.addEventListener('click', async e => {
+        e.stopPropagation();
+        btn.disabled = true;
+        try { await Notas.daVisita(a); } catch (err) { Utils.erro(err); } finally { btn.disabled = false; }
       });
     });
   };
@@ -192,6 +207,7 @@ const Agenda = (() => {
     });
 
     ligarVeiculo(view, lista, recarregar);
+    ligarNotas(view, lista);
 
     view.querySelectorAll('.item').forEach(li => {
       const a = lista.find(x => x.id === li.dataset.id);
@@ -230,5 +246,5 @@ const Agenda = (() => {
     };
   };
 
-  return { render, itemHtml, ligarVeiculo, precisaVeiculo };
+  return { render, itemHtml, ligarVeiculo, ligarNotas, precisaVeiculo };
 })();

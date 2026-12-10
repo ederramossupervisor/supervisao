@@ -36,6 +36,16 @@ const AudioNota = (() => {
     w.postMessage({ audio }, [audio.buffer]);
   });
 
+  // Envia um áudio novo ao Storage (se ainda não foi) e anota o caminho
+  const subir = async a => {
+    if (a.caminho) return a;   // já enviado numa tentativa anterior
+    const caminho = `${crypto.randomUUID()}.${a.mime.includes('mp4') ? 'm4a' : 'webm'}`;
+    const { error } = await arquivos().upload(caminho, a.blob, { contentType: a.mime });
+    if (error) throw new Error(`Não foi possível enviar o áudio: ${error.message}`);
+    a.caminho = caminho;
+    return a;
+  };
+
   const relogio = s => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 
   const apagar = async lista => {
@@ -45,7 +55,8 @@ const AudioNota = (() => {
   };
 
   // Monta a área de áudios dentro de "box" e devolve os controles usados pelo formulário
-  const montar = (box, salvos, aoTranscrever) => {
+  const montar = (box, salvos, opcoes = {}) => {
+    const { inserir, contem } = opcoes;
     let mantidos = [...salvos];
     const removidos = [];
     const novos = [];
@@ -72,49 +83,62 @@ const AudioNota = (() => {
       li.innerHTML = `
         <audio controls preload="metadata"></audio>
         <span class="small text-secondary">${relogio(a.duracao || 0)}${novo ? ' · não salvo' : ''}</span>
-        ${aoTranscrever ? '<button type="button" class="btn btn-sm btn-link btn-transcrever">Transcrever</button>' : ''}
+        ${inserir ? '<button type="button" class="btn btn-sm btn-link btn-transcrever">Transcrever</button>' : ''}
         <button type="button" class="btn btn-sm btn-light" data-remover aria-label="Remover áudio"><i class="bi bi-trash"></i></button>`;
       if (url) li.querySelector('audio').src = url;
       const btnT = li.querySelector('.btn-transcrever');
-      if (btnT) btnT.onclick = async () => {
-        if (ocupado) { Utils.toast('Já há uma transcrição em andamento.', 'erro'); return; }
-        let jaBaixou = false;
-        try { jaBaixou = localStorage.getItem('transcricao-modelo') === '1'; } catch (_) {}
-        if (!jaBaixou && !confirm('Na primeira vez, o aplicativo baixa um modelo de transcrição (cerca de 100 MB). Ele fica guardado no aparelho e depois funciona sem baixar de novo. Continuar?')) return;
-        ocupado = true;
-        const rotuloOriginal = btnT.textContent;
-        const marca = Date.now();
-        let etapa = 'Preparando…';
-        const tique = setInterval(() => {
-          const s = Math.round((Date.now() - marca) / 1000);
-          btnT.textContent = etapa === 'Transcrevendo…' ? `${etapa} ${relogio(s)}` : etapa;
-        }, 500);
-        btnT.disabled = true;
-        try {
-          const blob = a.blob ?? (await (async () => {
-            const { data, error } = await arquivos().download(a.caminho);
-            if (error) throw new Error('Não foi possível carregar o áudio.');
-            return data;
-          })());
-          const pcm = await pcm16k(blob);
-          const texto = await transcrever(pcm, m => {
-            if (m.tipo === 'baixando') etapa = `Baixando modelo ${m.pct}%`;
-            else if (m.tipo === 'transcrevendo') etapa = 'Transcrevendo…';
-          });
-          try { localStorage.setItem('transcricao-modelo', '1'); } catch (_) {}
-          if (encerrado) return;
-          if (texto) { aoTranscrever(texto); Utils.toast('Transcrição adicionada à anotação.'); }
-          else Utils.toast('Não foi possível entender nenhuma fala neste áudio.', 'erro');
-        } catch (e) {
-          console.error(e);
-          if (!encerrado) Utils.toast(`Não foi possível transcrever: ${e.message}`, 'erro');
-        } finally {
-          clearInterval(tique);
-          ocupado = false;
-          btnT.disabled = false;
-          btnT.textContent = rotuloOriginal;
-        }
-      };
+      if (btnT) {
+        if (a.transcricao) btnT.title = 'Já transcrito';
+        btnT.onclick = async () => {
+          if (ocupado) { Utils.toast('Já há uma transcrição em andamento.', 'erro'); return; }
+          // Já transcrito antes: não repete o trabalho nem duplica o texto
+          if (a.transcricao) {
+            if (contem(a.transcricao)) { Utils.toast('Esta transcrição já está na anotação.'); return; }
+            inserir(a.transcricao);
+            Utils.toast('Transcrição adicionada à anotação.');
+            return;
+          }
+          let jaBaixou = false;
+          try { jaBaixou = localStorage.getItem('transcricao-modelo') === '1'; } catch (_) {}
+          if (!jaBaixou && !confirm('Na primeira vez, o aplicativo baixa um modelo de transcrição (cerca de 100 MB). Ele fica guardado no aparelho e depois funciona sem baixar de novo. Continuar?')) return;
+          ocupado = true;
+          const rotuloOriginal = btnT.textContent;
+          const marca = Date.now();
+          let etapa = 'Preparando…';
+          const tique = setInterval(() => {
+            const seg = Math.round((Date.now() - marca) / 1000);
+            btnT.textContent = etapa.startsWith('Transcrevendo') ? `${etapa} · ${relogio(seg)}` : etapa;
+          }, 500);
+          btnT.disabled = true;
+          try {
+            const blob = a.blob ?? (await (async () => {
+              const { data, error } = await arquivos().download(a.caminho);
+              if (error) throw new Error('Não foi possível carregar o áudio.');
+              return data;
+            })());
+            const pcm = await pcm16k(blob);
+            const texto = await transcrever(pcm, m => {
+              if (m.tipo === 'baixando') etapa = `Baixando modelo ${m.pct}%`;
+              else if (m.tipo === 'transcrevendo') etapa = m.total > 1 ? `Transcrevendo ${m.atual}/${m.total}` : 'Transcrevendo…';
+            });
+            try { localStorage.setItem('transcricao-modelo', '1'); } catch (_) {}
+            if (encerrado) return;
+            if (texto) {
+              a.transcricao = texto;
+              inserir(texto);
+              Utils.toast('Transcrição adicionada à anotação.');
+            } else Utils.toast('Não foi possível entender nenhuma fala neste áudio.', 'erro');
+          } catch (e) {
+            console.error(e);
+            if (!encerrado) Utils.toast(`Não foi possível transcrever: ${e.message}`, 'erro');
+          } finally {
+            clearInterval(tique);
+            ocupado = false;
+            btnT.disabled = false;
+            btnT.textContent = rotuloOriginal;
+          }
+        };
+      }
       li.querySelector('[data-remover]').onclick = () => {
         if (!confirm('Remover este áudio?')) return;
         if (novo) { novos.splice(novos.indexOf(a), 1); URL.revokeObjectURL(url); }
@@ -199,15 +223,11 @@ const AudioNota = (() => {
       total: () => mantidos.length + novos.length,
       // Envia os novos e devolve a lista final para gravar na nota
       enviar: async () => {
-        for (const a of novos) {
-          if (a.caminho) continue;   // já enviado numa tentativa anterior
-          const caminho = `${crypto.randomUUID()}.${a.mime.includes('mp4') ? 'm4a' : 'webm'}`;
-          const { error } = await arquivos().upload(caminho, a.blob, { contentType: a.mime });
-          if (error) throw new Error(`Não foi possível enviar o áudio: ${error.message}`);
-          a.caminho = caminho;
-        }
-        return [...mantidos, ...novos].map(({ caminho, mime, duracao }) => ({ caminho, mime, duracao }));
+        for (const a of novos) await subir(a);
+        return [...mantidos, ...novos].map(({ caminho, mime, duracao, transcricao }) => ({ caminho, mime, duracao, ...(transcricao && { transcricao }) }));
       },
+      // Estado bruto, para guardar a nota no aparelho quando não há internet
+      exportar: () => ({ mantidos: [...mantidos], removidos: [...removidos], novos: [...novos] }),
       // Depois que a nota foi salva, apaga os arquivos removidos
       confirmar: () => apagar(removidos),
       encerrar: () => {
@@ -219,5 +239,5 @@ const AudioNota = (() => {
     };
   };
 
-  return { montar, apagar };
+  return { montar, apagar, subir };
 })();

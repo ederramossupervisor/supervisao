@@ -204,14 +204,22 @@ summary.secao { cursor: pointer; }
 .fotos img { display: block; width: 96px; height: 96px; object-fit: cover; border-radius: 6px; border: 1px solid var(--line); background: var(--surface); }
 .fotos figure .btn { position: absolute; top: 2px; right: 2px; padding: 0 5px; }
 .fotos figcaption { font-size: .7rem; color: var(--ink-2); text-align: center; }
+.fotos figure { display: flex; flex-direction: column; align-items: center; }
+.fotos .btn-ocr { padding: 0 4px; font-size: .72rem; }
 
-/* Botão discreto (copiar) */
+/* Botões discretos */
 .btn-discreto { color: var(--ink-2); font-size: .8rem; padding: 2px 6px; text-decoration: none; }
-.btn-discreto:hover { color: var(--ink-1, inherit); text-decoration: underline; }
+.btn-discreto:hover:not(:disabled) { color: var(--ink-1, inherit); text-decoration: underline; }
+.acoes-nota { display: flex; flex-wrap: wrap; justify-content: flex-end; margin-bottom: 4px; }
+.aviso-rascunho { font-size: .85rem; color: var(--ink-2); background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 4px 10px; margin-bottom: 12px; }
+.aviso-offline { font-size: .88rem; color: var(--ink-2); background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 6px 12px; margin: 8px 0; }
 .nota { position: relative; }
-.nota .copiar-nota { position: absolute; top: 6px; right: 6px; opacity: .55; }
-.nota .copiar-nota:hover { opacity: 1; }
-.nota h3 { padding-right: 28px; }
+.nota-fixada { border-color: var(--ink-2); }
+.nota .acoes-card { position: absolute; top: 4px; right: 4px; display: flex; opacity: .55; }
+.nota .acoes-card:hover, .nota .acoes-card:focus-within { opacity: 1; }
+.nota h3 { padding-right: 56px; }
+.btn-nota { background: none; border: 0; color: var(--ink-2); padding: 6px; opacity: .6; flex-shrink: 0; }
+.btn-nota:hover { opacity: 1; }
 
 /* Áudios das notas */
 .audios { list-style: none; padding: 0; margin: 0 0 8px; }
