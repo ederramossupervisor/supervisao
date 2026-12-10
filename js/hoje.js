@@ -36,6 +36,7 @@ const Hoje = (() => {
       <div id="hoje-tarefas">${ta.data.length ? `<ul class="lista">${ta.data.map(Tarefas.itemHtml).join('')}</ul>` : Utils.vazio('Tudo em dia.', 'Nenhuma tarefa pendente.')}</div>
       <div class="rodape-secao"><span></span><a href="#tarefas">Ver todas as tarefas</a></div>`;
 
+    Agenda.ligarVeiculo(view, ag.data, () => render(view));
     Tarefas.ligar(view.querySelector('#hoje-tarefas'), ta.data, () => render(view));
   };
 
