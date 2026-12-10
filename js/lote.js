@@ -97,7 +97,7 @@ const Lote = (() => {
     if (l.status === 'ok') box.querySelectorAll('input').forEach(inp => { inp.disabled = true; });
   };
 
-  const abrir = aoConcluir => {
+  const abrir = (aoConcluir, arquivosIniciais = []) => {
     linhas = [];
     let salvouAlgo = false;
     const temas = [...new Set(Legislacoes.existentes().map(l => l.tema).filter(Boolean))];
@@ -108,7 +108,7 @@ const Lote = (() => {
         <datalist id="tipos-lote">${TIPOS.map(t => `<option value="${t}">`).join('')}</datalist>
         <datalist id="temas-lote">${temas.map(t => `<option value="${Utils.esc(t)}">`).join('')}</datalist>
         <div id="lote-corpo">
-          <label class="form-label" for="lote-arquivos">Escolha os arquivos (até ${MAX_ARQUIVOS})</label>
+          <label class="form-label" for="lote-arquivos">Escolha ou arraste os arquivos (até ${MAX_ARQUIVOS})</label>
           <input id="lote-arquivos" type="file" class="form-control mb-2" multiple accept=".pdf,.doc,.docx,application/pdf">
           <p class="small text-secondary mb-0">O sistema lê o nome e o texto de cada PDF para sugerir tipo, número, ano e título. Você revisa tudo antes de salvar.</p>
         </div>`,
@@ -171,10 +171,15 @@ const Lote = (() => {
     };
 
     // 1) escolher e ler os arquivos
-    el.querySelector('#lote-arquivos').addEventListener('change', async e => {
-      const arquivos = [...e.target.files].slice(0, MAX_ARQUIVOS);
+    let lendo = false;
+    const processar = async lista => {
+      if (lendo || linhas.length) { Utils.toast('Termine esta importação antes de adicionar outros arquivos.', 'erro'); return; }
+      const validos = [...lista].filter(a => /\.(pdf|docx?)$/i.test(a.name));
+      if (validos.length < lista.length) Utils.toast('Só são aceitos arquivos PDF ou Word.', 'erro');
+      const arquivos = validos.slice(0, MAX_ARQUIVOS);
       if (!arquivos.length) return;
-      if (e.target.files.length > MAX_ARQUIVOS) Utils.toast(`Só os primeiros ${MAX_ARQUIVOS} arquivos foram considerados.`, 'erro');
+      lendo = true;
+      if (validos.length > MAX_ARQUIVOS) Utils.toast(`Só os primeiros ${MAX_ARQUIVOS} arquivos foram considerados.`, 'erro');
       linhas = [];
       for (let i = 0; i < arquivos.length; i++) {
         corpo.innerHTML = `<div class="carregando">Lendo arquivos… ${i + 1} de ${arquivos.length}</div>`;
@@ -187,7 +192,12 @@ const Lote = (() => {
       marcarDuplicadas();
       linhas.forEach(l => { if (l.duplicada) l.incluir = false; });
       desenharRevisao();
-    });
+      lendo = false;
+    };
+
+    el.querySelector('#lote-arquivos').addEventListener('change', e => processar(e.target.files));
+    Utils.arrastarNaJanela(el, processar);
+    if (arquivosIniciais.length) processar(arquivosIniciais);
 
     // 2) salvar um por vez, sem parar nos erros
     btnSalvar.onclick = async () => {

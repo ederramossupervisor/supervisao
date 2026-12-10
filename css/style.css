@@ -194,3 +194,6 @@ summary.secao { cursor: pointer; }
 .linha-config:last-of-type { border-bottom: 0; }
 .linha-config .form-select { width: auto; flex-shrink: 0; }
 .form-switch .form-check-input { width: 2.4rem; height: 1.3rem; }
+
+/* Arrastar arquivos */
+#view.arrastando, .modal-body.arrastando { outline: 2px dashed var(--ink-2); outline-offset: -6px; }

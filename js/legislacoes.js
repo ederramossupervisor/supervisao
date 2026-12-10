@@ -267,6 +267,8 @@ const Legislacoes = (() => {
     };
     el.addEventListener('hidden.bs.modal', () => { if (mudou) aoMudar(); }, { once: true });
 
+    Utils.arrastarNaJanela(el, arquivos => Utils.receberArquivo(el, arquivos[0]));
+
     setTimeout(() => el.querySelector('#f-arquivo')?.focus(), 300);
   };
 
@@ -314,6 +316,11 @@ const Legislacoes = (() => {
     box.querySelector('#fl-numero').oninput = e => { f.numero = e.target.value; desenhar(); };
     ['tipo', 'ano', 'tema'].forEach(k => { box.querySelector(`#fl-${k}`).onchange = e => { f[k] = e.target.value; desenhar(); }; });
     desenhar();
+
+    // Arrastar arquivos para a tela abre a importação em lote já com eles
+    Utils.arrastar(document.getElementById('view'),
+      arquivos => Lote.abrir(recarregar, arquivos),
+      () => box.isConnected && location.hash === '#biblioteca');
   };
 
   return { render, existentes: () => cache };

@@ -79,7 +79,62 @@ const Modelos = (() => {
         aoMudar();
       }
     });
+    Utils.arrastarNaJanela(el, arquivos => Utils.receberArquivo(el, arquivos[0]));
     setTimeout(() => el.querySelector('#f-arquivo')?.focus(), 300);
+    return el;
+  };
+
+  // Vários arquivos arrastados de uma vez: uma categoria para todos e um título por arquivo
+  const formularioVarios = (arquivos, aoMudar) => {
+    const fila = arquivos.map(a => ({ arquivo: a, ok: false }));
+    let salvouAlgo = false;
+    const el = Modal.abrir({
+      titulo: `Novos modelos (${fila.length})`,
+      corpo: `
+        <label class="form-label" for="fv-cat">Categoria (para todos)</label>
+        <input id="fv-cat" class="form-control mb-3" list="cats-var" placeholder="Ex.: Ofício, Ata, Relatório">
+        <datalist id="cats-var">${categorias().map(c => `<option value="${Utils.esc(c)}">`).join('')}</datalist>
+        ${fila.map((x, i) => `
+          <div class="lote-item" data-i="${i}">
+            <div class="small text-secondary mb-1">${Utils.esc(x.arquivo.name)} <span data-estado></span></div>
+            <input class="form-control form-control-sm" aria-label="Título de ${Utils.esc(x.arquivo.name)}" value="${Utils.esc(x.arquivo.name.replace(/\.[^.]+$/, ''))}">
+          </div>`).join('')}`,
+      rotuloSalvar: 'Salvar todos',
+      aoSalvar: async root => {
+        const categoria = root.querySelector('#fv-cat').value.trim() || 'Geral';
+        let falhas = 0;
+        for (const [i, x] of fila.entries()) {
+          if (x.ok) continue;
+          const item = root.querySelector(`.lote-item[data-i="${i}"]`);
+          const estado = item.querySelector('[data-estado]');
+          let enviado = null;
+          try {
+            const titulo = item.querySelector('input').value.trim();
+            if (!titulo) throw new Error('informe o título');
+            estado.textContent = '· Enviando…';
+            enviado = await Drive.enviar(x.arquivo, ['Modelos', categoria]);
+            const { error } = await Db.client.from('modelos').insert({
+              titulo, categoria, descricao: null,
+              drive_file_id: enviado.id, nome_arquivo: enviado.nome, mime_type: enviado.mime, tamanho: enviado.tamanho
+            });
+            if (error) throw error;
+            x.ok = salvouAlgo = true;
+            item.classList.remove('lote-erro');
+            item.classList.add('lote-ok');
+            item.querySelector('input').disabled = true;
+            estado.textContent = '· ✓ Salvo';
+          } catch (e) {
+            if (enviado) Drive.excluir(enviado.id).catch(() => {});
+            falhas++;
+            item.classList.add('lote-erro');
+            estado.textContent = `· Erro: ${e.message}`;
+          }
+        }
+        if (falhas) { Utils.toast(`${falhas} com erro. Toque em “Salvar todos” para tentar de novo.`, 'erro'); return false; }
+        Utils.toast('Modelos salvos.');
+      }
+    });
+    el.addEventListener('hidden.bs.modal', () => { if (salvouAlgo) aoMudar(); }, { once: true });
   };
 
   const render = async box => {
@@ -116,6 +171,12 @@ const Modelos = (() => {
     box.querySelector('#fm-busca').oninput = e => { f.busca = e.target.value; desenhar(); };
     box.querySelector('#fm-filtro-cat').onchange = e => { f.categoria = e.target.value; desenhar(); };
     desenhar();
+
+    // Um arquivo abre o formulário completo; vários abrem a lista
+    Utils.arrastar(document.getElementById('view'), arquivos => {
+      if (arquivos.length > 1) formularioVarios(arquivos, recarregar);
+      else Utils.receberArquivo(formulario(null, recarregar), arquivos[0]);
+    }, () => box.isConnected && location.hash === '#biblioteca');
   };
 
   return { render };

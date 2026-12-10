@@ -89,6 +89,11 @@ const App = (() => {
 
   const iniciar = async () => {
     Modal.init();
+    ['dragover', 'drop'].forEach(tipo => window.addEventListener(tipo, e => {
+      if (e.defaultPrevented || ![...(e.dataTransfer?.types ?? [])].includes('Files')) return;
+      e.preventDefault();
+      e.dataTransfer.dropEffect = 'none';
+    }));
     ligarLogin();
     window.addEventListener('hashchange', () => { if (logado) render(); });
     if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(console.error);

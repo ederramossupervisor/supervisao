@@ -46,7 +46,50 @@ const Utils = (() => {
   const vazio = (titulo, texto = '') =>
     `<div class="vazio"><p class="vazio-titulo">${esc(titulo)}</p>${texto ? `<p>${esc(texto)}</p>` : ''}</div>`;
 
+  const temArquivos = e => [...(e.dataTransfer?.types ?? [])].includes('Files');
+
+  // Área que aceita arquivos arrastados. Atribuição direta, para não acumular handlers.
+  // ativo() diz se a área ainda está na tela (o elemento pode ser reaproveitado).
+  const arrastar = (alvo, aoSoltar, ativo = () => true) => {
+    alvo.ondragover = e => {
+      if (!ativo() || !temArquivos(e)) return;
+      e.preventDefault();
+      alvo.classList.add('arrastando');
+    };
+    alvo.ondragleave = e => {
+      if (!e.relatedTarget || !alvo.contains(e.relatedTarget)) alvo.classList.remove('arrastando');
+    };
+    alvo.ondrop = e => {
+      alvo.classList.remove('arrastando');
+      if (!ativo() || !temArquivos(e)) return;
+      e.preventDefault();
+      const arquivos = [...e.dataTransfer.files];
+      if (arquivos.length) aoSoltar(arquivos);
+    };
+  };
+
+  // O mesmo, dentro da janela aberta; desliga quando ela fecha
+  const arrastarNaJanela = (el, aoSoltar) => {
+    const corpo = el.querySelector('.modal-body');
+    arrastar(corpo, aoSoltar);
+    el.addEventListener('hidden.bs.modal', () => {
+      corpo.ondragover = corpo.ondragleave = corpo.ondrop = null;
+      corpo.classList.remove('arrastando');
+    }, { once: true });
+  };
+
+  // Coloca o arquivo arrastado no campo "Arquivo" do formulário e sugere o título
+  const receberArquivo = (el, arquivo) => {
+    const dt = new DataTransfer();
+    dt.items.add(arquivo);
+    el.querySelector('#f-arquivo').files = dt.files;
+    const titulo = el.querySelector('[name="titulo"]');
+    if (!titulo.value.trim()) titulo.value = arquivo.name.replace(/\.[^.]+$/, '');
+    toast(`Arquivo escolhido: ${arquivo.name}`);
+  };
+
   return {
+    arrastar, arrastarNaJanela, receberArquivo,
     DIAS_CURTOS, MESES_CURTOS, esc, hojeISO, paraISO, paraData, fmtData, fmtHora, horaInput,
     escolaCurta, dataRelativa, dataLonga, toast, erro, vazio
   };
