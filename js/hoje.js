@@ -16,7 +16,7 @@ const Hoje = (() => {
     if (ta.error) throw ta.error;
     if (le.error) throw le.error;
 
-    const semVeiculo = ag.data.filter(a => !a.veiculo_solicitado).length;
+    const semVeiculo = ag.data.filter(a => Agenda.precisaVeiculo(a) && !a.veiculo_solicitado).length;
 
     const avisoCircuito = await Circuito.aviso().catch(e => { console.error(e); return ''; });
 

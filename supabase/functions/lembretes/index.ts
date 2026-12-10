@@ -109,7 +109,7 @@ async function montarDiario(cfg, hoje) {
 
   if (cfg.veiculo_ativo) {
     const { data: semVeiculo } = await db.from("agendamentos").select("data, hora_inicio, escolas(nome)")
-      .eq("veiculo_solicitado", false).eq("cancelado", false).gte("data", hoje).lte("data", somarDias(hoje, cfg.veiculo_dias))
+      .eq("precisa_veiculo", true).eq("veiculo_solicitado", false).eq("cancelado", false).gte("data", hoje).lte("data", somarDias(hoje, cfg.veiculo_dias))
       .order("data").order("hora_inicio");
     if (semVeiculo?.length) {
       const lista = semVeiculo.slice(0, 4)

@@ -3,6 +3,8 @@ const Agenda = (() => {
   let lista = [];
   const selecionados = new Set();
   const TIPOS = ['Circuito de Gestão', 'Reunião', 'Formação', 'Outro'];
+  // Agendamentos antigos (sem a coluna preenchida) contam como "precisa de veículo"
+  const precisaVeiculo = a => a.precisa_veiculo !== false;
 
   const carregar = async () => {
     const hoje = Utils.hojeISO();
@@ -17,9 +19,10 @@ const Agenda = (() => {
 
   const itemHtml = (a, { selecionavel = false, marcado = false } = {}) => {
     const d = Utils.paraData(a.data);
+    const veic = precisaVeiculo(a);
     return `
       <li class="item item-agenda ${a.cancelado ? 'item-cancelado' : ''}" data-id="${a.id}">
-        ${selecionavel && !a.cancelado ? `<input class="form-check-input item-check" type="checkbox" ${marcado ? 'checked' : ''} aria-label="Incluir no e-mail de veículo">` : ''}
+        ${selecionavel && !a.cancelado && veic ? `<input class="form-check-input item-check" type="checkbox" ${marcado ? 'checked' : ''} aria-label="Incluir no e-mail de veículo">` : ''}
         <div class="data-bloco" aria-label="${Utils.fmtData(a.data)}">
           <strong>${String(d.getDate()).padStart(2, '0')}</strong>
           <span>${Utils.MESES_CURTOS[d.getMonth()]}</span>
@@ -32,10 +35,11 @@ const Agenda = (() => {
             <span class="chip">${Utils.esc(a.tipo)}</span>
             ${a.data === Utils.hojeISO() ? '<span class="chip chip-destaque">Hoje</span>' : ''}
             ${a.cancelado ? '<span class="chip chip-cancelado"><i class="bi bi-x-circle"></i> Cancelado</span>' : ''}
-            ${a.veiculo_solicitado && !a.cancelado ? '<span class="chip chip-ok"><i class="bi bi-check2"></i> Veículo solicitado</span>' : ''}
+            ${!veic && !a.cancelado ? '<span class="chip"><i class="bi bi-car-front"></i> Sem veículo</span>' : ''}
+            ${veic && a.veiculo_solicitado && !a.cancelado ? '<span class="chip chip-ok"><i class="bi bi-check2"></i> Veículo solicitado</span>' : ''}
           </div>
         </div>
-        ${a.cancelado ? '' : `<button type="button" class="btn-veiculo ${a.veiculo_solicitado ? 'ok' : 'pendente'}" data-acao="veiculo"
+        ${a.cancelado || !veic ? '' : `<button type="button" class="btn-veiculo ${a.veiculo_solicitado ? 'ok' : 'pendente'}" data-acao="veiculo"
           title="${a.veiculo_solicitado ? 'Veículo solicitado (clique para desmarcar)' : 'Veículo ainda não solicitado (clique para marcar como solicitado)'}"
           aria-label="${a.veiculo_solicitado ? 'Veículo solicitado' : 'Veículo não solicitado'}" aria-pressed="${!!a.veiculo_solicitado}">
           <i class="bi bi-car-front-fill"></i>
@@ -95,6 +99,10 @@ const Agenda = (() => {
           <label class="form-label" for="fa-obs">Observações</label>
           <textarea id="fa-obs" name="observacoes" class="form-control" rows="2">${Utils.esc(a?.observacoes)}</textarea>
           <div class="form-check mt-3">
+            <input id="fa-precisa" name="precisa_veiculo" type="checkbox" class="form-check-input" ${!a || precisaVeiculo(a) ? 'checked' : ''}>
+            <label class="form-check-label" for="fa-precisa">Precisa de veículo</label>
+          </div>
+          <div class="form-check mt-2 ms-4" id="fa-veic-grupo">
             <input id="fa-veic" name="veiculo_solicitado" type="checkbox" class="form-check-input" ${a?.veiculo_solicitado ? 'checked' : ''}>
             <label class="form-check-label" for="fa-veic">Veículo já solicitado</label>
           </div>
@@ -118,7 +126,8 @@ const Agenda = (() => {
           finalidade: f.finalidade.value.trim(),
           tipo: f.tipo.value.trim() || 'Circuito de Gestão',
           observacoes: f.observacoes.value.trim() || null,
-          veiculo_solicitado: f.veiculo_solicitado.checked,
+          precisa_veiculo: f.precisa_veiculo.checked,
+          veiculo_solicitado: f.precisa_veiculo.checked && f.veiculo_solicitado.checked,
           cancelado: f.cancelado.checked
         };
         const q = novo ? Db.client.from('agendamentos').insert(dados) : Db.client.from('agendamentos').update(dados).eq('id', a.id);
@@ -134,6 +143,11 @@ const Agenda = (() => {
         aoMudar();
       }
     });
+    const chkPrecisa = el.querySelector('#fa-precisa');
+    const grupoVeic = el.querySelector('#fa-veic-grupo');
+    const atualizarVeic = () => { grupoVeic.hidden = !chkPrecisa.checked; };
+    chkPrecisa.addEventListener('change', atualizarVeic);
+    atualizarVeic();
     Circuito.ligarSelect(el.querySelector('#f-ag'), a?.vt_id);
     setTimeout(() => el.querySelector('#fa-escola')?.focus(), 300);
   };
@@ -195,7 +209,7 @@ const Agenda = (() => {
     const btnSel = view.querySelector('#sel-pendentes');
     if (btnSel) btnSel.onclick = () => {
       selecionados.clear();
-      lista.filter(a => !a.veiculo_solicitado && !a.cancelado).forEach(a => selecionados.add(a.id));
+      lista.filter(a => precisaVeiculo(a) && !a.veiculo_solicitado && !a.cancelado).forEach(a => selecionados.add(a.id));
       view.querySelectorAll('.item').forEach(li => {
         const chk = li.querySelector('.item-check');
         if (chk) chk.checked = selecionados.has(li.dataset.id);
@@ -216,5 +230,5 @@ const Agenda = (() => {
     };
   };
 
-  return { render, itemHtml, ligarVeiculo };
+  return { render, itemHtml, ligarVeiculo, precisaVeiculo };
 })();
