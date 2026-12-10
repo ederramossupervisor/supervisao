@@ -66,6 +66,10 @@ const Agenda = (() => {
           <datalist id="tipos-ag">${TIPOS.map(t => `<option value="${t}">`).join('')}</datalist>
           <label class="form-label" for="fa-obs">Observações</label>
           <textarea id="fa-obs" name="observacoes" class="form-control" rows="2">${Utils.esc(a?.observacoes)}</textarea>
+          <div class="form-check mt-3">
+            <input id="fa-veic" name="veiculo_solicitado" type="checkbox" class="form-check-input" ${a?.veiculo_solicitado ? 'checked' : ''}>
+            <label class="form-check-label" for="fa-veic">Veículo já solicitado</label>
+          </div>
         </form>`,
       aoSalvar: async root => {
         const f = root.querySelector('#f-ag');
@@ -80,7 +84,8 @@ const Agenda = (() => {
           hora_fim: f.hora_fim.value,
           finalidade: f.finalidade.value.trim(),
           tipo: f.tipo.value.trim() || 'Circuito de Gestão',
-          observacoes: f.observacoes.value.trim() || null
+          observacoes: f.observacoes.value.trim() || null,
+          veiculo_solicitado: f.veiculo_solicitado.checked
         };
         const q = novo ? Db.client.from('agendamentos').insert(dados) : Db.client.from('agendamentos').update(dados).eq('id', a.id);
         const { error } = await q;
