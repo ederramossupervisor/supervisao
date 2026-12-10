@@ -162,3 +162,15 @@ summary.secao { cursor: pointer; }
 .visualizador { width: 100%; height: 70vh; border: 0; }
 .abas { overflow-x: auto; white-space: nowrap; scrollbar-width: none; }
 .abas::-webkit-scrollbar { display: none; }
+
+/* ---------- Importação em lote ---------- */
+.barra-aba { gap: 8px; flex-wrap: wrap; }
+.lote-item { border: 1px solid var(--line); border-radius: 8px; padding: 12px; margin-bottom: 10px; background: var(--surface); }
+.lote-item.lote-ok { border-color: var(--ok); background: var(--ok-soft); }
+.lote-item.lote-erro { border-color: #9B2C1F; }
+.lote-topo { display: flex; justify-content: space-between; gap: 12px; align-items: flex-start; margin-bottom: 8px; }
+.lote-arquivo { font-size: .82rem; color: var(--ink-2); overflow-wrap: anywhere; }
+.lote-estado { font-size: .85rem; white-space: nowrap; }
+.texto-ok { color: var(--ok); font-weight: 700; }
+.lote-avisos { display: flex; flex-direction: column; gap: 2px; font-size: .82rem; color: var(--ink-2); margin-top: 6px; }
+.lote-avisos:empty { display: none; }

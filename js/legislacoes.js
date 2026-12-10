@@ -116,7 +116,10 @@ const Legislacoes = (() => {
   const render = async box => {
     cache = await carregar();
     box.innerHTML = `
-      <div class="barra-aba"><button class="btn btn-primary" id="nova-leg"><i class="bi bi-plus-lg"></i> Nova legislação</button></div>
+      <div class="barra-aba">
+        <button class="btn btn-light" id="lote-leg"><i class="bi bi-files"></i> Importar em lote</button>
+        <button class="btn btn-primary" id="nova-leg"><i class="bi bi-plus-lg"></i> Nova legislação</button>
+      </div>
       <div class="filtros">
         <input id="fl-busca" type="search" class="form-control form-control-sm" placeholder="Buscar por título ou ementa" value="${Utils.esc(f.busca)}" aria-label="Buscar">
         <input id="fl-numero" class="form-control form-control-sm" placeholder="Nº" value="${Utils.esc(f.numero)}" aria-label="Filtrar por número" style="max-width:110px">
@@ -146,11 +149,12 @@ const Legislacoes = (() => {
     };
 
     box.querySelector('#nova-leg').onclick = () => formulario(null, recarregar);
+    box.querySelector('#lote-leg').onclick = () => Lote.abrir(recarregar);
     box.querySelector('#fl-busca').oninput = e => { f.busca = e.target.value; desenhar(); };
     box.querySelector('#fl-numero').oninput = e => { f.numero = e.target.value; desenhar(); };
     ['tipo', 'ano', 'tema'].forEach(k => { box.querySelector(`#fl-${k}`).onchange = e => { f[k] = e.target.value; desenhar(); }; });
     desenhar();
   };
 
-  return { render };
+  return { render, existentes: () => cache };
 })();
