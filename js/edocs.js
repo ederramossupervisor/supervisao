@@ -19,7 +19,7 @@ const Edocs = (() => {
     return cache.filter(d =>
       (!f.escola || d.escola_id === f.escola) &&
       (!f.tipo || d.tipo === f.tipo) &&
-      (!termo || d.numero.toLowerCase().includes(termo))
+      (!termo || d.numero.toLowerCase().includes(termo) || (d.nome_arquivo || '').toLowerCase().includes(termo))
     );
   };
 
@@ -27,6 +27,7 @@ const Edocs = (() => {
     <li class="item" data-id="${d.id}">
       <a class="item-corpo link-corpo" href="${Utils.esc(d.link)}" target="_blank" rel="noopener noreferrer">
         <div class="item-titulo">${Utils.esc(d.numero)} <i class="bi bi-box-arrow-up-right"></i></div>
+        ${d.nome_arquivo ? `<div class="item-meta"><span><i class="bi bi-file-earmark-text"></i> ${Utils.esc(d.nome_arquivo)}</span></div>` : ''}
         <div class="item-meta">
           <span class="chip chip-tipo">${Utils.esc(d.tipo)}</span>
           <span>${Utils.esc(Utils.escolaCurta(d.escolas?.nome))}</span>
@@ -58,6 +59,9 @@ const Edocs = (() => {
           <label class="form-label" for="fe-numero">Número do documento</label>
           <input id="fe-numero" name="numero" class="form-control mb-3" required value="${Utils.esc(d?.numero)}">
 
+          <label class="form-label" for="fe-arquivo">Nome do arquivo <span class="text-muted">(opcional)</span></label>
+          <input id="fe-arquivo" name="nome_arquivo" class="form-control mb-3" placeholder="Ex.: Parecer AEE - João.pdf" value="${Utils.esc(d?.nome_arquivo)}">
+
           <label class="form-label" for="fe-link">Link</label>
           <input id="fe-link" name="link" type="url" class="form-control" placeholder="https://" required value="${Utils.esc(d?.link)}">
         </form>`,
@@ -70,7 +74,7 @@ const Edocs = (() => {
         if (!form.link.value.trim()) { form.link.focus(); Utils.toast('Informe o link.', 'erro'); return false; }
         let link = form.link.value.trim();
         if (!/^https?:\/\//i.test(link)) link = `https://${link}`;
-        const dados = { escola_id: form.escola_id.value, tipo, numero: form.numero.value.trim(), link };
+        const dados = { escola_id: form.escola_id.value, tipo, numero: form.numero.value.trim(), nome_arquivo: form.nome_arquivo.value.trim() || null, link };
         const { error } = novo
           ? await Db.client.from('edocs').insert(dados)
           : await Db.client.from('edocs').update(dados).eq('id', d.id);
@@ -100,7 +104,7 @@ const Edocs = (() => {
     box.innerHTML = `
       <div class="barra-aba"><button class="btn btn-primary" id="novo-edoc"><i class="bi bi-plus-lg"></i> Novo E-Docs</button></div>
       <div class="filtros">
-        <input id="fe-busca" type="search" class="form-control form-control-sm" placeholder="Buscar pelo número" value="${Utils.esc(f.busca)}" aria-label="Buscar pelo número">
+        <input id="fe-busca" type="search" class="form-control form-control-sm" placeholder="Buscar por número ou nome do arquivo" value="${Utils.esc(f.busca)}" aria-label="Buscar por número ou nome do arquivo">
         <select id="fe-f-escola" class="form-select form-select-sm" aria-label="Escola">${App.opcoesEscolas(f.escola, 'Todas as escolas')}</select>
         <select id="fe-f-tipo" class="form-select form-select-sm" aria-label="Tipo">
           <option value="">Todos os tipos</option>
