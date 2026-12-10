@@ -43,6 +43,23 @@ const Utils = (() => {
     toast(e?.message || 'Algo deu errado.', 'erro');
   };
 
+  const copiar = async texto => {
+    try {
+      await navigator.clipboard.writeText(texto);
+    } catch (_) {
+      const t = document.createElement('textarea');
+      t.value = texto;
+      t.style.cssText = 'position:fixed;opacity:0';
+      document.body.appendChild(t);
+      t.select();
+      const ok = document.execCommand('copy');
+      t.remove();
+      if (!ok) { toast('Não foi possível copiar.', 'erro'); return false; }
+    }
+    toast('Copiado.');
+    return true;
+  };
+
   const vazio = (titulo, texto = '') =>
     `<div class="vazio"><p class="vazio-titulo">${esc(titulo)}</p>${texto ? `<p>${esc(texto)}</p>` : ''}</div>`;
 
@@ -91,7 +108,7 @@ const Utils = (() => {
   return {
     arrastar, arrastarNaJanela, receberArquivo,
     DIAS_CURTOS, MESES_CURTOS, esc, hojeISO, paraISO, paraData, fmtData, fmtHora, horaInput,
-    escolaCurta, dataRelativa, dataLonga, toast, erro, vazio
+    escolaCurta, dataRelativa, dataLonga, toast, erro, vazio, copiar
   };
 })();
 

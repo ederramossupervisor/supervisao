@@ -198,6 +198,21 @@ summary.secao { cursor: pointer; }
 /* Arrastar arquivos */
 #view.arrastando, .modal-body.arrastando { outline: 2px dashed var(--ink-2); outline-offset: -6px; }
 
+/* Fotos das notas */
+.fotos { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 8px; }
+.fotos figure { position: relative; margin: 0; }
+.fotos img { display: block; width: 96px; height: 96px; object-fit: cover; border-radius: 6px; border: 1px solid var(--line); background: var(--surface); }
+.fotos figure .btn { position: absolute; top: 2px; right: 2px; padding: 0 5px; }
+.fotos figcaption { font-size: .7rem; color: var(--ink-2); text-align: center; }
+
+/* Botão discreto (copiar) */
+.btn-discreto { color: var(--ink-2); font-size: .8rem; padding: 2px 6px; text-decoration: none; }
+.btn-discreto:hover { color: var(--ink-1, inherit); text-decoration: underline; }
+.nota { position: relative; }
+.nota .copiar-nota { position: absolute; top: 6px; right: 6px; opacity: .55; }
+.nota .copiar-nota:hover { opacity: 1; }
+.nota h3 { padding-right: 28px; }
+
 /* Áudios das notas */
 .audios { list-style: none; padding: 0; margin: 0 0 8px; }
 .audios li { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 8px; }

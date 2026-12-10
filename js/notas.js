@@ -12,9 +12,13 @@ const Notas = (() => {
     return data;
   };
 
+  const textoNota = (titulo, escola, conteudo) =>
+    [titulo.trim(), escola.trim(), conteudo.trim()].filter(Boolean).join('\n\n');
+
   const formulario = (n, aoMudar) => {
     const novo = !n;
     let audio;
+    let foto;
     let salvo = false;
     const el = Modal.abrir({
       titulo: novo ? 'Nova nota' : 'Editar nota',
@@ -24,21 +28,26 @@ const Notas = (() => {
           <input id="fn-titulo" name="titulo" class="form-control mb-3" required value="${Utils.esc(n?.titulo)}">
           <label class="form-label" for="fn-escola">Escola</label>
           <select id="fn-escola" name="escola_id" class="form-select mb-3">${App.opcoesEscolas(n?.escola_id, 'Nenhuma')}</select>
-          <label class="form-label" for="fn-conteudo">Anotação</label>
+          <div class="d-flex justify-content-between align-items-end">
+            <label class="form-label" for="fn-conteudo">Anotação</label>
+            <button type="button" class="btn btn-sm btn-link btn-discreto" id="fn-copiar" title="Copiar a nota"><i class="bi bi-clipboard"></i> Copiar</button>
+          </div>
           <textarea id="fn-conteudo" name="conteudo" class="form-control" rows="6">${Utils.esc(n?.conteudo)}</textarea>
           <div id="fn-audios" class="mt-3"></div>
+          <div id="fn-fotos" class="mt-3"></div>
         </form>`,
       aoSalvar: async root => {
         const form = root.querySelector('#f-nota');
         await audio.parar();
         // Nota só de voz não precisa de título digitado
-        if (!form.titulo.value.trim() && audio.total()) {
-          form.titulo.value = `Áudio de ${new Date().toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}`;
+        if (!form.titulo.value.trim() && (audio.total() || foto.total())) {
+          form.titulo.value = `Nota de ${new Date().toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}`;
         }
         if (!form.titulo.value.trim()) { form.titulo.focus(); Utils.toast('Informe um título.', 'erro'); return false; }
-        if (audio.pendente()) Utils.toast('Enviando áudio…');
+        if (audio.pendente() || foto.pendente()) Utils.toast('Enviando anexos…');
         const dados = {
           audios: await audio.enviar(),
+          fotos: await foto.enviar(),
           titulo: form.titulo.value.trim(),
           escola_id: form.escola_id.value || null,
           conteudo: form.conteudo.value.trim() || null
@@ -48,6 +57,7 @@ const Notas = (() => {
         if (error) throw error;
         salvo = true;
         audio.confirmar();
+        foto.confirmar();
         Utils.toast(novo ? 'Nota criada.' : 'Nota atualizada.');
         aoMudar();
       },
@@ -56,6 +66,7 @@ const Notas = (() => {
         if (error) throw error;
         salvo = true;
         AudioNota.apagar(n.audios ?? []);
+        FotoNota.apagar(n.fotos ?? []);
         Utils.toast('Nota excluída.');
         aoMudar();
       }
@@ -66,9 +77,15 @@ const Notas = (() => {
       campo.scrollTop = campo.scrollHeight;
     });
 
+    foto = FotoNota.montar(el.querySelector('#fn-fotos'), n?.fotos ?? []);
+    el.querySelector('#fn-copiar').onclick = () => {
+      const f = el.querySelector('#f-nota');
+      Utils.copiar(textoNota(f.titulo.value, f.escola_id.selectedOptions[0]?.value ? f.escola_id.selectedOptions[0].textContent : '', f.conteudo.value));
+    };
+
     // Evita perder uma gravação ao tocar fora da janela
     const aoFechar = e => {
-      if (!salvo && audio.pendente() && !confirm('Descartar o áudio que ainda não foi salvo?')) e.preventDefault();
+      if (!salvo && (audio.pendente() || foto.pendente()) && !confirm('Descartar os anexos que ainda não foram salvos?')) e.preventDefault();
     };
     el.addEventListener('hide.bs.modal', aoFechar);
     el.addEventListener('hidden.bs.modal', () => {
@@ -81,11 +98,13 @@ const Notas = (() => {
 
   const cartao = n => `
     <li class="nota" data-id="${n.id}" role="button" tabindex="0">
+      <button type="button" class="btn btn-sm btn-link btn-discreto copiar-nota" aria-label="Copiar nota" title="Copiar"><i class="bi bi-clipboard"></i></button>
       <h3>${Utils.esc(n.titulo)}</h3>
       ${n.conteudo ? `<p>${Utils.esc(n.conteudo.slice(0, 220))}${n.conteudo.length > 220 ? '…' : ''}</p>` : ''}
       <div class="item-meta">
         ${n.escolas ? `<span>${Utils.esc(Utils.escolaCurta(n.escolas.nome))}</span>` : ''}
         <span>${Utils.fmtData(n.updated_at.slice(0, 10))}</span>
+        ${n.fotos?.length ? `<span><i class="bi bi-camera"></i> ${n.fotos.length}</span>` : ''}
         ${n.audios?.length ? `<span><i class="bi bi-mic"></i> ${n.audios.length} ${n.audios.length > 1 ? 'áudios' : 'áudio'}</span>` : ''}
       </div>
     </li>`;
@@ -121,7 +140,12 @@ const Notas = (() => {
       box.querySelectorAll('.nota').forEach(li => {
         const abrirNota = () => formulario(cache.find(x => x.id === li.dataset.id), recarregar);
         li.addEventListener('click', abrirNota);
-        li.addEventListener('keydown', e => { if (e.key === 'Enter') abrirNota(); });
+        li.querySelector('.copiar-nota').addEventListener('click', e => {
+          e.stopPropagation();
+          const n = cache.find(x => x.id === li.dataset.id);
+          Utils.copiar(textoNota(n.titulo, n.escolas?.nome ?? '', n.conteudo ?? ''));
+        });
+        li.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target === li) abrirNota(); });
       });
     };
 
