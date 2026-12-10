@@ -5,7 +5,7 @@ const Hoje = (() => {
     const fimDia = new Date(inicioDia.getTime() + 86400000);
     const [ag, ta, le] = await Promise.all([
       Db.client.from('agendamentos').select('*, escolas(nome)')
-        .gte('data', hoje).order('data').order('hora_inicio').limit(6),
+        .eq('cancelado', false).gte('data', hoje).order('data').order('hora_inicio').limit(6),
       Db.client.from('tarefas').select('*, escolas(nome)')
         .eq('status', 'pendente')
         .order('prazo', { ascending: true, nullsFirst: false }).limit(8),

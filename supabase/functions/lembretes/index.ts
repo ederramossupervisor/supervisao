@@ -84,7 +84,7 @@ async function montarDiario(cfg, hoje) {
 
   if (cfg.resumo_ativo) {
     const { data: visitas } = await db.from("agendamentos").select("*, escolas(nome)")
-      .eq("data", hoje).order("hora_inicio");
+      .eq("data", hoje).eq("cancelado", false).order("hora_inicio");
     for (const v of visitas ?? []) {
       linhas.push(`Hoje: ${fmtHora(v.hora_inicio)} às ${fmtHora(v.hora_fim)}, ${escolaCurta(v.escolas?.nome)} (${v.finalidade})`);
     }
@@ -109,7 +109,7 @@ async function montarDiario(cfg, hoje) {
 
   if (cfg.veiculo_ativo) {
     const { data: semVeiculo } = await db.from("agendamentos").select("data, hora_inicio, escolas(nome)")
-      .eq("veiculo_solicitado", false).gte("data", hoje).lte("data", somarDias(hoje, cfg.veiculo_dias))
+      .eq("veiculo_solicitado", false).eq("cancelado", false).gte("data", hoje).lte("data", somarDias(hoje, cfg.veiculo_dias))
       .order("data").order("hora_inicio");
     if (semVeiculo?.length) {
       const lista = semVeiculo.slice(0, 4)

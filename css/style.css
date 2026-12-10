@@ -166,6 +166,9 @@ summary.secao { cursor: pointer; }
 .btn-veiculo.pendente { background: #FBE4E4; color: #C0262D; border-color: #F2B8BA; }
 .btn-veiculo.ok { background: var(--ok-soft); color: var(--ok); border-color: #A9D6BC; }
 .btn-veiculo:disabled { opacity: .6; cursor: wait; }
+.item-cancelado { opacity: .65; background: var(--paper); }
+.item-cancelado .item-titulo { text-decoration: line-through; color: var(--ink-2); }
+.chip-cancelado { background: #FBE4E4; color: #C0262D; }
 .acoes { display: flex; gap: 6px; flex-shrink: 0; }
 .visualizador { width: 100%; height: 70vh; border: 0; }
 .abas { overflow-x: auto; white-space: nowrap; scrollbar-width: none; }
