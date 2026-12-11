@@ -34,6 +34,10 @@ const fmtHora = (t) => {
 };
 const escolaCurta = (n) => String(n ?? "").replace(/^EEEFM\s+/i, "");
 const plural = (n, um, varios) => `${n} ${n === 1 ? um : varios}`;
+const DIAS_PT = ["dom", "seg", "ter", "qua", "qui", "sex", "sáb"];
+const ehSegunda = (d) => new Intl.DateTimeFormat("en-US", { timeZone: TZ, weekday: "long" }).format(d) === "Monday";
+const horaMinutoLocal = (d) =>
+  new Intl.DateTimeFormat("en-GB", { timeZone: TZ, hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(d);
 
 /* ---------- chaves VAPID (criadas na primeira chamada) ---------- */
 async function chaves() {
@@ -120,13 +124,75 @@ async function montarDiario(cfg, hoje) {
   return linhas;
 }
 
+/* ---------- fim do dia: visitas de amanhã (e veículo) e visitas recentes sem nota ---------- */
+async function montarFimDia(cfg, hoje, agoraHM) {
+  const linhas = [];
+
+  if (cfg.vespera_ativo) {
+    const { data: visitas } = await db.from("agendamentos").select("*, escolas(nome)")
+      .eq("data", somarDias(hoje, 1)).eq("cancelado", false).order("hora_inicio");
+    for (const v of visitas ?? []) {
+      const veiculo = v.precisa_veiculo !== false && !v.veiculo_solicitado ? " (veículo não solicitado)" : "";
+      linhas.push(`Amanhã: ${fmtHora(v.hora_inicio)} às ${fmtHora(v.hora_fim)}, ${escolaCurta(v.escolas?.nome)} (${v.finalidade})${veiculo}`);
+    }
+  }
+
+  if (cfg.semnota_ativo) {
+    // ontem e hoje; as de hoje só depois do horário de término
+    const { data: recentes } = await db.from("agendamentos").select("id, data, hora_fim, escolas(nome)")
+      .eq("cancelado", false).gte("data", somarDias(hoje, -1)).lte("data", hoje)
+      .order("data").order("hora_inicio");
+    const encerradas = (recentes ?? []).filter((v) => v.data < hoje || v.hora_fim.slice(0, 5) <= agoraHM);
+    if (encerradas.length) {
+      const { data: notas } = await db.from("notas").select("agendamento_id")
+        .in("agendamento_id", encerradas.map((v) => v.id));
+      const comNota = new Set((notas ?? []).map((n) => n.agendamento_id));
+      const sem = encerradas.filter((v) => !comNota.has(v.id));
+      if (sem.length) {
+        const lista = sem.slice(0, 4).map((v) => `${escolaCurta(v.escolas?.nome)} (${fmtDM(v.data)})`).join("; ");
+        linhas.push(`${plural(sem.length, "visita sem nota", "visitas sem nota")}: ${lista}${sem.length > 4 ? "…" : ""}`);
+      }
+    }
+  }
+  return linhas;
+}
+
+/* ---------- resumo da semana (segunda-feira) ---------- */
+async function montarSemana(hoje) {
+  const fim = somarDias(hoje, 6);
+  const { data } = await db.from("agendamentos").select("*, escolas(nome)")
+    .eq("cancelado", false).gte("data", hoje).lte("data", fim).order("data").order("hora_inicio");
+  const visitas = data ?? [];
+  const linhas = [];
+
+  for (const v of visitas.slice(0, 7)) {
+    const [y, m, d] = v.data.split("-").map(Number);
+    const dia = DIAS_PT[new Date(Date.UTC(y, m - 1, d)).getUTCDay()];
+    linhas.push(`${dia} ${fmtDM(v.data)}: ${fmtHora(v.hora_inicio)} ${escolaCurta(v.escolas?.nome)} (${v.finalidade})`);
+  }
+  if (visitas.length > 7) linhas.push(`+ ${visitas.length - 7} visita(s) na semana`);
+
+  const semVeiculo = visitas.filter((v) => v.precisa_veiculo !== false && !v.veiculo_solicitado).length;
+  if (semVeiculo) linhas.push(plural(semVeiculo, "visita sem veículo solicitado", "visitas sem veículo solicitado"));
+
+  const { count: vencem } = await db.from("tarefas").select("id", { count: "exact", head: true })
+    .eq("status", "pendente").gte("prazo", hoje).lte("prazo", fim);
+  const { count: atrasadas } = await db.from("tarefas").select("id", { count: "exact", head: true })
+    .eq("status", "pendente").lt("prazo", hoje);
+  const partes = [];
+  if (vencem) partes.push(`${plural(vencem, "vence", "vencem")} nesta semana`);
+  if (atrasadas) partes.push(plural(atrasadas, "atrasada", "atrasadas"));
+  if (partes.length) linhas.push(`Tarefas: ${partes.join("; ")}`);
+
+  return { visitas: visitas.length, linhas };
+}
+
 /* ---------- rotina chamada pelo agendador ---------- */
-async function rodar() {
-  const agora = new Date();
+async function rodar(agora = new Date()) {
   const hoje = dataLocal(agora);
   const hora = horaLocal(agora);
   const { data: cfg } = await db.from("config_notificacoes").select("*").eq("id", 1).single();
-  const resultado = { lembretes: 0, diario: "nao" };
+  const resultado = { lembretes: 0, diario: "nao", fimdia: "nao", semana: "nao" };
 
   // 1) Lembretes avulsos vencidos
   if (cfg.lembretes_ativo) {
@@ -159,6 +225,45 @@ async function rodar() {
       if (r.ok > 0) {
         await db.from("notificacoes_enviadas").insert({ chave: chaveDia });
         resultado.diario = "enviado";
+      }
+    }
+  }
+
+  // 3) Fim do dia (uma vez por dia, dentro de uma janela de 4 horas)
+  if ((cfg.vespera_ativo || cfg.semnota_ativo) && hora >= cfg.fimdia_hora && hora < cfg.fimdia_hora + 4) {
+    const chaveFim = `fimdia:${hoje}`;
+    const { data: jaFim } = await db.from("notificacoes_enviadas").select("chave").eq("chave", chaveFim).maybeSingle();
+    if (!jaFim) {
+      const linhas = await montarFimDia(cfg, hoje, horaMinutoLocal(agora));
+      if (!linhas.length) {
+        await db.from("notificacoes_enviadas").insert({ chave: chaveFim });
+        resultado.fimdia = "vazio";
+      } else {
+        const r = await enviarParaTodos({ title: "Fim do dia", body: linhas.join("\n"), url: "./#hoje", tag: chaveFim });
+        if (r.ok > 0) {
+          await db.from("notificacoes_enviadas").insert({ chave: chaveFim });
+          resultado.fimdia = "enviado";
+        }
+      }
+    }
+  }
+
+  // 4) Resumo da semana (segundas-feiras, dentro de uma janela de 6 horas)
+  if (cfg.semana_ativo && ehSegunda(agora) && hora >= cfg.semana_hora && hora < cfg.semana_hora + 6) {
+    const chaveSemana = `semana:${hoje}`;
+    const { data: jaSemana } = await db.from("notificacoes_enviadas").select("chave").eq("chave", chaveSemana).maybeSingle();
+    if (!jaSemana) {
+      const s = await montarSemana(hoje);
+      if (!s.linhas.length) {
+        await db.from("notificacoes_enviadas").insert({ chave: chaveSemana });
+        resultado.semana = "vazio";
+      } else {
+        const titulo = s.visitas ? `Sua semana: ${plural(s.visitas, "visita", "visitas")}` : "Sua semana";
+        const r = await enviarParaTodos({ title: titulo, body: s.linhas.join("\n"), url: "./#agenda", tag: chaveSemana });
+        if (r.ok > 0) {
+          await db.from("notificacoes_enviadas").insert({ chave: chaveSemana });
+          resultado.semana = "enviado";
+        }
       }
     }
   }

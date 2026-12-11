@@ -132,11 +132,31 @@ const Lembretes = (() => {
         </div>
         <div class="linha-config">
           <div class="form-check form-switch mb-0">
+            <input class="form-check-input" type="checkbox" role="switch" id="c-vespera" ${cfg.vespera_ativo ? 'checked' : ''}>
+            <label class="form-check-label" for="c-vespera">Fim do dia: visitas de amanhã e se falta o veículo</label>
+          </div>
+          <select id="c-fimdia-hora" class="form-select form-select-sm" aria-label="Horário do aviso do fim do dia">${opcoes(12, 21, cfg.fimdia_hora, n => `${n}h`)}</select>
+        </div>
+        <div class="linha-config">
+          <div class="form-check form-switch mb-0">
+            <input class="form-check-input" type="checkbox" role="switch" id="c-semnota" ${cfg.semnota_ativo ? 'checked' : ''}>
+            <label class="form-check-label" for="c-semnota">Fim do dia: visitas de ontem e hoje sem nota</label>
+          </div>
+        </div>
+        <div class="linha-config">
+          <div class="form-check form-switch mb-0">
+            <input class="form-check-input" type="checkbox" role="switch" id="c-semana" ${cfg.semana_ativo ? 'checked' : ''}>
+            <label class="form-check-label" for="c-semana">Resumo da semana, nas segundas-feiras</label>
+          </div>
+          <select id="c-semana-hora" class="form-select form-select-sm" aria-label="Horário do resumo da semana">${opcoes(5, 12, cfg.semana_hora, n => `${n}h`)}</select>
+        </div>
+        <div class="linha-config">
+          <div class="form-check form-switch mb-0">
             <input class="form-check-input" type="checkbox" role="switch" id="c-lembretes" ${cfg.lembretes_ativo ? 'checked' : ''}>
             <label class="form-check-label" for="c-lembretes">Lembretes avulsos, na data e hora marcadas</label>
           </div>
         </div>
-        <p class="small text-secondary mt-2 mb-0">Os avisos do dia chegam em um só aviso, no horário escolhido. A checagem roda a cada 15 minutos.</p>
+        <p class="small text-secondary mt-2 mb-0">O resumo da manhã e o aviso do fim do dia chegam, cada um, em uma só notificação, no horário escolhido. A checagem roda a cada 15 minutos.</p>
       </section>
 
       <div class="cabecalho mt-4">
@@ -170,12 +190,17 @@ const Lembretes = (() => {
         veiculo_dias: Number(view.querySelector('#c-veiculo-dias').value),
         prazos_ativo: view.querySelector('#c-prazos').checked,
         prazos_dias: Number(view.querySelector('#c-prazos-dias').value),
-        lembretes_ativo: view.querySelector('#c-lembretes').checked
+        lembretes_ativo: view.querySelector('#c-lembretes').checked,
+        vespera_ativo: view.querySelector('#c-vespera').checked,
+        semnota_ativo: view.querySelector('#c-semnota').checked,
+        fimdia_hora: Number(view.querySelector('#c-fimdia-hora').value),
+        semana_ativo: view.querySelector('#c-semana').checked,
+        semana_hora: Number(view.querySelector('#c-semana-hora').value)
       };
       const { error } = await Db.client.from('config_notificacoes').update(dados).eq('id', 1);
       if (error) Utils.erro(error); else Utils.toast('Preferências salvas.');
     };
-    ['#c-resumo', '#c-hora', '#c-veiculo', '#c-veiculo-dias', '#c-prazos', '#c-prazos-dias', '#c-lembretes']
+    ['#c-resumo', '#c-hora', '#c-veiculo', '#c-veiculo-dias', '#c-prazos', '#c-prazos-dias', '#c-lembretes', '#c-vespera', '#c-semnota', '#c-fimdia-hora', '#c-semana', '#c-semana-hora']
       .forEach(s => view.querySelector(s).addEventListener('change', salvarCfg));
 
     // Lembretes avulsos

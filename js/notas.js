@@ -185,7 +185,11 @@ const Notas = (() => {
           `Origem: nota “${titulo || 'sem título'}”${dataVisita ? ` (visita de ${Utils.fmtData(dataVisita)})` : ''}`
         ].filter(Boolean).join('\n\n'),
         escola_id: form.escola_id.value,
-        prazo: Tarefas.prazoSugerido(dataVisita)
+        prazo: Tarefas.prazoSugerido(dataVisita),
+        // a tarefa fica ligada à nota (se já foi salva) e à visita da nota
+        nota_id: novo ? null : n.id,
+        agendamento_id: base.agendamento_id ?? null,
+        aviso: novo ? 'Salve a nota primeiro se quiser que a tarefa fique ligada a ela.' : ''
       });
     };
 
@@ -362,5 +366,13 @@ const Notas = (() => {
     });
   };
 
-  return { render, daVisita, abrir: (n, aoMudar) => formulario(n, aoMudar), SELECAO };
+  // Abre uma nota pelo identificador (usado pelo link das tarefas)
+  const abrirPorId = async (id, aoMudar = () => {}) => {
+    const { data, error } = await Db.client.from('notas').select(SELECAO).eq('id', id).maybeSingle();
+    if (error) throw error;
+    if (!data) { Utils.toast('Essa nota não existe mais.', 'erro'); return; }
+    formulario(data, aoMudar);
+  };
+
+  return { render, daVisita, abrir: (n, aoMudar) => formulario(n, aoMudar), abrirPorId, SELECAO };
 })();

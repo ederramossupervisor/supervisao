@@ -18,7 +18,7 @@ const Tarefas = (() => {
   const carregar = async () => {
     const { data, error } = await Db.client
       .from('tarefas')
-      .select('*, escolas(nome)')
+      .select('*, escolas(nome), agendamentos(data)')
       .order('prazo', { ascending: true, nullsFirst: false })
       .order('created_at', { ascending: false });
     if (error) throw error;
@@ -39,6 +39,10 @@ const Tarefas = (() => {
             ${t.prioridade === 'alta' && !feita ? '<span class="chip chip-alerta">Prioridade alta</span>' : ''}
           </div>
         </div>
+        ${t.nota_id || t.agendamento_id ? `<div class="acoes-origem">
+          ${t.nota_id ? '<button type="button" class="btn-origem" data-origem="nota" title="Abrir a nota de onde saiu esta tarefa" aria-label="Abrir a nota de origem"><i class="bi bi-journal-text"></i> Nota</button>' : ''}
+          ${t.agendamento_id ? `<button type="button" class="btn-origem" data-origem="visita" title="Abrir a visita de onde saiu esta tarefa" aria-label="Abrir a visita de origem"><i class="bi bi-calendar-event"></i> Visita${t.agendamentos?.data ? ` ${Utils.fmtData(t.agendamentos.data).slice(0, 5)}` : ''}</button>` : ''}
+        </div>` : ''}
       </li>`;
   };
 
@@ -55,6 +59,16 @@ const Tarefas = (() => {
     container.querySelectorAll('.item').forEach(li => {
       const t = lista.find(x => x.id === li.dataset.id);
       if (!t) return;
+      // Abre a nota ou a visita de onde a tarefa saiu
+      [['nota', id => Notas.abrirPorId(id, aoMudar), t.nota_id], ['visita', id => Agenda.abrirPorId(id, aoMudar), t.agendamento_id]].forEach(([tipo, abrir, id]) => {
+        const b = li.querySelector(`[data-origem="${tipo}"]`);
+        if (!b) return;
+        b.addEventListener('click', async e => {
+          e.stopPropagation();
+          b.disabled = true;
+          try { await abrir(id); } catch (err) { Utils.erro(err); } finally { b.disabled = false; }
+        });
+      });
       li.querySelector('.item-check').addEventListener('change', async e => {
         try { await alternar(t.id, e.target.checked); aoMudar(); } catch (err) { Utils.erro(err); e.target.checked = !e.target.checked; }
       });
@@ -104,6 +118,8 @@ const Tarefas = (() => {
           prazo: form.prazo.value || null,
           prioridade: form.prioridade.value
         };
+        // Tarefa nova vinda de uma nota ou visita guarda de onde saiu
+        if (novo) { dados.nota_id = base.nota_id ?? null; dados.agendamento_id = base.agendamento_id ?? null; }
         const q = novo ? Db.client.from('tarefas').insert(dados) : Db.client.from('tarefas').update(dados).eq('id', t.id);
         const { error } = await q;
         if (error) throw error;
@@ -162,6 +178,7 @@ const Tarefas = (() => {
           <strong>Nova tarefa</strong>
           <button type="button" class="btn btn-sm btn-link btn-discreto" data-pt="fechar" aria-label="Fechar painel da tarefa"><i class="bi bi-x-lg"></i></button>
         </div>
+        ${preset.aviso ? `<p class="small text-secondary mb-2">${Utils.esc(preset.aviso)}</p>` : ''}
         <label class="form-label small mb-1" for="pt-titulo">Tarefa</label>
         <input id="pt-titulo" class="form-control form-control-sm mb-2" value="${Utils.esc(preset.titulo)}">
         <label class="form-label small mb-1" for="pt-desc">Detalhes</label>
@@ -198,7 +215,9 @@ const Tarefas = (() => {
           descricao: box.querySelector('#pt-desc').value.trim() || null,
           escola_id: box.querySelector('#pt-escola').value || null,
           prazo: box.querySelector('#pt-prazo').value || null,
-          prioridade: box.querySelector('#pt-prio').value
+          prioridade: box.querySelector('#pt-prio').value,
+          nota_id: preset.nota_id ?? null,
+          agendamento_id: preset.agendamento_id ?? null
         });
         if (error) throw error;
         Utils.toast('Tarefa criada.');

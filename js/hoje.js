@@ -31,7 +31,7 @@ const Hoje = (() => {
     const [ag, ta, le] = await Promise.all([
       Db.client.from('agendamentos').select('*, escolas(nome)')
         .eq('cancelado', false).gte('data', hoje).order('data').order('hora_inicio').limit(6),
-      Db.client.from('tarefas').select('*, escolas(nome)')
+      Db.client.from('tarefas').select('*, escolas(nome), agendamentos(data)')
         .eq('status', 'pendente')
         .order('prazo', { ascending: true, nullsFirst: false }).limit(8),
       Db.client.from('lembretes').select('*')

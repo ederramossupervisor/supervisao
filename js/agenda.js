@@ -95,9 +95,8 @@ const Agenda = (() => {
         e.stopPropagation();
         btn.disabled = true;
         try {
-          let conteudo = '';
-          const { data } = await Db.client.from('notas').select('conteudo').eq('agendamento_id', a.id).order('created_at').limit(1);
-          conteudo = (data?.[0]?.conteudo ?? '').trim();
+          const { data } = await Db.client.from('notas').select('id, conteudo').eq('agendamento_id', a.id).order('created_at').limit(1);
+          const conteudo = (data?.[0]?.conteudo ?? '').trim();
           Tarefas.nova({
             titulo: `Providências - ${Utils.escolaCurta(a.escolas?.nome)} - ${Utils.fmtData(a.data).slice(0, 5)}`,
             descricao: [
@@ -105,7 +104,10 @@ const Agenda = (() => {
               `Origem: visita de ${Utils.fmtData(a.data)}${a.finalidade ? ` (${a.finalidade})` : ''}`
             ].filter(Boolean).join('\n\n'),
             escola_id: a.escola_id,
-            prazo: Tarefas.prazoSugerido(a.data)
+            prazo: Tarefas.prazoSugerido(a.data),
+            // a tarefa fica ligada à visita e, se já existir, à nota dela
+            agendamento_id: a.id,
+            nota_id: data?.[0]?.id ?? null
           }, aoMudar);
         } catch (err) { Utils.erro(err); } finally { btn.disabled = false; }
       });
@@ -296,5 +298,13 @@ const Agenda = (() => {
     };
   };
 
-  return { render, itemHtml, ligarVeiculo, ligarNotas, ligarTarefas, comNota, precisaVeiculo };
+  // Abre uma visita pelo identificador (usado pelo link das tarefas)
+  const abrirPorId = async (id, aoMudar = () => {}) => {
+    const { data, error } = await Db.client.from('agendamentos').select('*, escolas(nome)').eq('id', id).maybeSingle();
+    if (error) throw error;
+    if (!data) { Utils.toast('Essa visita não existe mais.', 'erro'); return; }
+    formulario(data, aoMudar);
+  };
+
+  return { render, itemHtml, ligarVeiculo, ligarNotas, ligarTarefas, comNota, precisaVeiculo, abrirPorId };
 })();
