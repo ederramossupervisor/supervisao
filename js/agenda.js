@@ -17,12 +17,13 @@ const Agenda = (() => {
     return data;
   };
 
-  const itemHtml = (a, { selecionavel = false, marcado = false } = {}) => {
+  // temNota: true/false mostra se a visita já tem nota; undefined não mostra nada. compacto: sem controles de veículo
+  const itemHtml = (a, { selecionavel = false, marcado = false, temNota, compacto = false } = {}) => {
     const d = Utils.paraData(a.data);
     const veic = precisaVeiculo(a);
     return `
       <li class="item item-agenda ${a.cancelado ? 'item-cancelado' : ''}" data-id="${a.id}">
-        ${selecionavel && !a.cancelado && veic ? `<input class="form-check-input item-check" type="checkbox" ${marcado ? 'checked' : ''} aria-label="Incluir no e-mail de veículo">` : ''}
+        ${selecionavel && !compacto && !a.cancelado && veic ? `<input class="form-check-input item-check" type="checkbox" ${marcado ? 'checked' : ''} aria-label="Incluir no e-mail de veículo">` : ''}
         <div class="data-bloco" aria-label="${Utils.fmtData(a.data)}">
           <strong>${String(d.getDate()).padStart(2, '0')}</strong>
           <span>${Utils.MESES_CURTOS[d.getMonth()]}</span>
@@ -35,12 +36,15 @@ const Agenda = (() => {
             <span class="chip">${Utils.esc(a.tipo)}</span>
             ${a.data === Utils.hojeISO() ? '<span class="chip chip-destaque">Hoje</span>' : ''}
             ${a.cancelado ? '<span class="chip chip-cancelado"><i class="bi bi-x-circle"></i> Cancelado</span>' : ''}
-            ${!veic && !a.cancelado ? '<span class="chip"><i class="bi bi-car-front"></i> Sem veículo</span>' : ''}
-            ${veic && a.veiculo_solicitado && !a.cancelado ? '<span class="chip chip-ok"><i class="bi bi-check2"></i> Veículo solicitado</span>' : ''}
+            ${temNota === true && !a.cancelado ? '<span class="chip chip-ok"><i class="bi bi-journal-check"></i> Com nota</span>' : ''}
+            ${temNota === false && !a.cancelado ? '<span class="chip chip-alerta"><i class="bi bi-journal-x"></i> Sem nota</span>' : ''}
+            ${!compacto && !veic && !a.cancelado ? '<span class="chip"><i class="bi bi-car-front"></i> Sem veículo</span>' : ''}
+            ${!compacto && veic && a.veiculo_solicitado && !a.cancelado ? '<span class="chip chip-ok"><i class="bi bi-check2"></i> Veículo solicitado</span>' : ''}
           </div>
         </div>
-        <button type="button" class="btn-nota" data-acao="nota" title="Nota desta visita" aria-label="Nota desta visita"><i class="bi bi-journal-text"></i></button>
-        ${a.cancelado || !veic ? '' : `<button type="button" class="btn-veiculo ${a.veiculo_solicitado ? 'ok' : 'pendente'}" data-acao="veiculo"
+        <button type="button" class="btn-nota ${temNota ? 'tem-nota' : ''}" data-acao="nota" title="Nota desta visita" aria-label="Nota desta visita"><i class="bi ${temNota ? 'bi-journal-check' : 'bi-journal-text'}"></i></button>
+        ${a.cancelado ? '' : '<button type="button" class="btn-nota" data-acao="tarefa" title="Criar tarefa desta visita" aria-label="Criar tarefa desta visita"><i class="bi bi-clipboard-plus"></i></button>'}
+        ${compacto || a.cancelado || !veic ? '' : `<button type="button" class="btn-veiculo ${a.veiculo_solicitado ? 'ok' : 'pendente'}" data-acao="veiculo"
           title="${a.veiculo_solicitado ? 'Veículo solicitado (clique para desmarcar)' : 'Veículo ainda não solicitado (clique para marcar como solicitado)'}"
           aria-label="${a.veiculo_solicitado ? 'Veículo solicitado' : 'Veículo não solicitado'}" aria-pressed="${!!a.veiculo_solicitado}">
           <i class="bi bi-car-front-fill"></i>
@@ -68,8 +72,48 @@ const Agenda = (() => {
     });
   };
 
+  // Quais visitas já têm nota (no banco ou guardada no aparelho aguardando envio).
+  // Devolve null quando não foi possível consultar, para não afirmar o que não se sabe.
+  const comNota = async ids => {
+    const conjunto = new Set();
+    if (ids.length) {
+      const { data, error } = await Db.client.from('notas').select('agendamento_id').in('agendamento_id', ids);
+      if (error) return null;
+      data.forEach(n => conjunto.add(n.agendamento_id));
+    }
+    (await FilaNotas.listar().catch(() => [])).forEach(p => { if (p.dados?.agendamento_id) conjunto.add(p.dados.agendamento_id); });
+    return conjunto;
+  };
+
+  // Liga o botão de tarefa: abre o formulário com escola e prazo sugeridos e o que foi anotado na visita
+  const ligarTarefas = (container, itens, aoMudar = () => {}) => {
+    container.querySelectorAll('.item-agenda').forEach(li => {
+      const a = itens.find(x => x.id === li.dataset.id);
+      const btn = li.querySelector('[data-acao="tarefa"]');
+      if (!a || !btn) return;
+      btn.addEventListener('click', async e => {
+        e.stopPropagation();
+        btn.disabled = true;
+        try {
+          let conteudo = '';
+          const { data } = await Db.client.from('notas').select('conteudo').eq('agendamento_id', a.id).order('created_at').limit(1);
+          conteudo = (data?.[0]?.conteudo ?? '').trim();
+          Tarefas.nova({
+            titulo: `Providências - ${Utils.escolaCurta(a.escolas?.nome)} - ${Utils.fmtData(a.data).slice(0, 5)}`,
+            descricao: [
+              conteudo ? `${conteudo.slice(0, 600)}${conteudo.length > 600 ? '…' : ''}` : '',
+              `Origem: visita de ${Utils.fmtData(a.data)}${a.finalidade ? ` (${a.finalidade})` : ''}`
+            ].filter(Boolean).join('\n\n'),
+            escola_id: a.escola_id,
+            prazo: Tarefas.prazoSugerido(a.data)
+          }, aoMudar);
+        } catch (err) { Utils.erro(err); } finally { btn.disabled = false; }
+      });
+    });
+  };
+
   // Liga o botão de nota (abre ou cria a nota da visita)
-  const ligarNotas = (container, itens) => {
+  const ligarNotas = (container, itens, aoMudar = () => {}) => {
     container.querySelectorAll('.item-agenda').forEach(li => {
       const a = itens.find(x => x.id === li.dataset.id);
       const btn = li.querySelector('[data-acao="nota"]');
@@ -77,7 +121,7 @@ const Agenda = (() => {
       btn.addEventListener('click', async e => {
         e.stopPropagation();
         btn.disabled = true;
-        try { await Notas.daVisita(a); } catch (err) { Utils.erro(err); } finally { btn.disabled = false; }
+        try { await Notas.daVisita(a, aoMudar); } catch (err) { Utils.erro(err); } finally { btn.disabled = false; }
       });
     });
   };
@@ -173,6 +217,11 @@ const Agenda = (() => {
     const idsAtuais = new Set(lista.map(a => a.id));
     [...selecionados].forEach(id => { if (!idsAtuais.has(id)) selecionados.delete(id); });
 
+    // Visitas que já aconteceram (ou acontecem hoje) mostram se têm nota
+    const hoje = Utils.hojeISO();
+    const notasSet = await comNota(lista.filter(a => a.data <= hoje && !a.cancelado).map(a => a.id)).catch(() => null);
+    const temNota = a => (notasSet && a.data <= hoje && !a.cancelado ? notasSet.has(a.id) : undefined);
+
     view.innerHTML = `
       <div class="cabecalho">
         <h1>Agenda</h1>
@@ -190,7 +239,7 @@ const Agenda = (() => {
           </button>
         </div>` : ''}
       ${lista.length
-        ? `<ul class="lista">${lista.map(a => itemHtml(a, { selecionavel: proximas, marcado: selecionados.has(a.id) })).join('')}</ul>`
+        ? `<ul class="lista">${lista.map(a => itemHtml(a, { selecionavel: proximas, marcado: selecionados.has(a.id), temNota: temNota(a) })).join('')}</ul>`
         : Utils.vazio(proximas ? 'Nenhuma visita agendada.' : 'Sem registros anteriores.', proximas ? 'Use “Novo agendamento” para marcar uma visita.' : '')}`;
 
     const recarregar = () => render(view);
@@ -207,7 +256,8 @@ const Agenda = (() => {
     });
 
     ligarVeiculo(view, lista, recarregar);
-    ligarNotas(view, lista);
+    ligarNotas(view, lista, recarregar);
+    ligarTarefas(view, lista);
 
     view.querySelectorAll('.item').forEach(li => {
       const a = lista.find(x => x.id === li.dataset.id);
@@ -246,5 +296,5 @@ const Agenda = (() => {
     };
   };
 
-  return { render, itemHtml, ligarVeiculo, ligarNotas, precisaVeiculo };
+  return { render, itemHtml, ligarVeiculo, ligarNotas, ligarTarefas, comNota, precisaVeiculo };
 })();

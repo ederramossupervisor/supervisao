@@ -55,6 +55,7 @@ const Notas = (() => {
           <div class="d-flex justify-content-between align-items-end flex-wrap">
             <label class="form-label" for="fn-conteudo">Anotação</label>
             <div class="acoes-nota">
+              <button type="button" class="btn btn-sm btn-link btn-discreto" data-ac="tarefa" title="Criar uma tarefa a partir desta nota"><i class="bi bi-clipboard-plus"></i> Tarefa</button>
               <button type="button" class="btn btn-sm btn-link btn-discreto" data-ac="copiar" title="Copiar a nota"><i class="bi bi-clipboard"></i> Copiar</button>
               <button type="button" class="btn btn-sm btn-link btn-discreto" data-ac="compartilhar" title="Compartilhar"><i class="bi bi-share"></i> Compartilhar</button>
               <button type="button" class="btn btn-sm btn-link btn-discreto" data-ac="pdf" title="Baixar em PDF"><i class="bi bi-filetype-pdf"></i> PDF</button>
@@ -62,6 +63,7 @@ const Notas = (() => {
             </div>
           </div>
           <textarea id="fn-conteudo" name="conteudo" class="form-control" rows="6">${Utils.esc(base.conteudo)}</textarea>
+          <div id="fn-tarefa" class="mt-3" hidden></div>
           <div class="form-check mt-3">
             <input id="fn-fixada" name="fixada" type="checkbox" class="form-check-input" ${base.fixada ? 'checked' : ''}>
             <label class="form-check-label" for="fn-fixada">Fixar no topo da lista</label>
@@ -171,6 +173,22 @@ const Notas = (() => {
     });
     foto = FotoNota.montar(el.querySelector('#fn-fotos'), n?.fotos ?? [], { inserir });
 
+    // ----- Criar tarefa a partir da nota -----
+    const abrirPainelTarefa = () => {
+      const titulo = form.titulo.value.trim();
+      const conteudo = form.conteudo.value.trim();
+      const dataVisita = base.agendamentos?.data;
+      Tarefas.painelRapido(el.querySelector('#fn-tarefa'), {
+        titulo: titulo ? `Providências: ${titulo}` : 'Providências da nota',
+        descricao: [
+          conteudo ? `${conteudo.slice(0, 600)}${conteudo.length > 600 ? '…' : ''}` : '',
+          `Origem: nota “${titulo || 'sem título'}”${dataVisita ? ` (visita de ${Utils.fmtData(dataVisita)})` : ''}`
+        ].filter(Boolean).join('\n\n'),
+        escola_id: form.escola_id.value,
+        prazo: Tarefas.prazoSugerido(dataVisita)
+      });
+    };
+
     // ----- Copiar, compartilhar, PDF, Drive -----
     const dadosExportar = async comFotos => {
       const f = form;
@@ -189,7 +207,8 @@ const Notas = (() => {
         const ac = b.dataset.ac;
         b.disabled = true;
         try {
-          if (ac === 'copiar') {
+          if (ac === 'tarefa') abrirPainelTarefa();
+          else if (ac === 'copiar') {
             const d = await dadosExportar(false);
             await Utils.copiar(textoNota(d.titulo === 'Nota' && !form.titulo.value.trim() ? '' : d.titulo, d.escola, d.conteudo));
           } else if (ac === 'compartilhar') await ExportarNota.compartilhar(await dadosExportar(true));
@@ -330,12 +349,12 @@ const Notas = (() => {
   };
 
   // Abre a nota ligada a uma visita da agenda (ou cria uma, já com escola e data)
-  const daVisita = async ag => {
+  const daVisita = async (ag, aoMudar = () => {}) => {
     const { data, error } = await Db.client.from('notas').select(SELECAO)
       .eq('agendamento_id', ag.id).order('created_at').limit(1);
     if (error) throw error;
-    if (data.length) { formulario(data[0], () => {}); return; }
-    formulario(null, () => {}, {
+    if (data.length) { formulario(data[0], aoMudar); return; }
+    formulario(null, aoMudar, {
       titulo: `Visita - ${Utils.escolaCurta(ag.escolas?.nome)} - ${Utils.fmtData(ag.data).slice(0, 5)}`,
       escola_id: ag.escola_id,
       agendamento_id: ag.id,
@@ -343,5 +362,5 @@ const Notas = (() => {
     });
   };
 
-  return { render, daVisita };
+  return { render, daVisita, abrir: (n, aoMudar) => formulario(n, aoMudar), SELECAO };
 })();

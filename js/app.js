@@ -7,7 +7,8 @@ const App = (() => {
     biblioteca: { rotulo: 'Biblioteca', icone: 'bi-folder2-open', modulo: Biblioteca },
     pareceres: { rotulo: 'Pareceres', icone: 'bi-file-earmark-text', modulo: Pareceres },
     circuito: { rotulo: 'Circuito', icone: 'bi-flag', modulo: Circuito, nav: false },
-    lembretes: { rotulo: 'Lembretes', icone: 'bi-bell', modulo: Lembretes, nav: false }
+    lembretes: { rotulo: 'Lembretes', icone: 'bi-bell', modulo: Lembretes, nav: false },
+    busca: { rotulo: 'Buscar', icone: 'bi-search', modulo: Busca, nav: false }
   };
 
   let escolas = [];
