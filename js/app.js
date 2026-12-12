@@ -85,6 +85,7 @@ const App = (() => {
       try { await carregarEscolas(); } catch (e) { Utils.erro(e); }
       render();
       enviarPendentes();
+      Notificacoes.sincronizar().catch(console.error);
     } else if (!s) {
       logado = false;
       mostrar(false);

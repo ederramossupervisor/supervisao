@@ -1,4 +1,4 @@
-const VERSAO = 'supervisao-v22';
+const VERSAO = 'supervisao-v23';
 const SHELL = [
   './', 'index.html', 'manifest.json', 'css/style.css',
   'js/config.js', 'js/utils.js', 'js/db.js', 'js/auth.js', 'js/email.js',
@@ -59,6 +59,13 @@ self.addEventListener('push', e => {
     tag: d.tag || undefined,
     data: { url: d.url || './#hoje' }
   }));
+});
+
+// Se o navegador trocar a inscrição, tenta renová-la; o app a devolve ao banco na próxima abertura
+self.addEventListener('pushsubscriptionchange', e => {
+  const opcoes = e.oldSubscription && e.oldSubscription.options;
+  if (!opcoes) return;
+  e.waitUntil(self.registration.pushManager.subscribe(opcoes).catch(() => {}));
 });
 
 self.addEventListener('notificationclick', e => {

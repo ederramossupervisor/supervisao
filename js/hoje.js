@@ -43,9 +43,10 @@ const Hoje = (() => {
 
     const semVeiculo = ag.data.filter(a => Agenda.precisaVeiculo(a) && !a.veiculo_solicitado).length;
 
-    const [avisoCircuito, notas] = await Promise.all([
+    const [avisoCircuito, notas, avisoNotif] = await Promise.all([
       Circuito.aviso().catch(e => { console.error(e); return ''; }),
-      situacaoNotas(hoje, ag.data.filter(a => a.data === hoje))
+      situacaoNotas(hoje, ag.data.filter(a => a.data === hoje)),
+      Notificacoes.aviso().catch(() => '')
     ]);
 
     // Só as visitas de hoje mostram se já têm nota
@@ -61,6 +62,7 @@ const Hoje = (() => {
         <h1 class="data-hoje">${Utils.dataLonga(new Date())}</h1>
       </div>
 
+      ${avisoNotif}
       ${avisoCircuito}
       ${avisoEnvio}
 

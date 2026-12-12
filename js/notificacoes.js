@@ -33,16 +33,9 @@ const Notificacoes = (() => {
     return `${so} / ${nav}`;
   };
 
-  const ativar = async () => {
-    const permissao = await Notification.requestPermission();
-    if (permissao !== 'granted') throw new Error('A permissão não foi concedida.');
-    const reg = await registro();
-    const antiga = await reg.pushManager.getSubscription();
-    if (antiga) await antiga.unsubscribe(); // garante inscrição com a chave atual
-    const sub = await reg.pushManager.subscribe({
-      userVisibleOnly: true,
-      applicationServerKey: b64ParaBytes(await chavePublica())
-    });
+  const QUER = 'notif-quer';   // o usuário ativou e não desativou de propósito
+
+  const guardar = async sub => {
     const j = sub.toJSON();
     const { error } = await Db.client.from('push_subscriptions').upsert(
       { endpoint: j.endpoint, p256dh: j.keys.p256dh, auth: j.keys.auth, dispositivo: nomeDispositivo() },
@@ -51,11 +44,58 @@ const Notificacoes = (() => {
     if (error) throw error;
   };
 
+  const ativar = async () => {
+    const permissao = await Notification.requestPermission();
+    if (permissao !== 'granted') throw new Error('A permissão não foi concedida.');
+    const reg = await registro();
+    const antiga = await reg.pushManager.getSubscription();
+    if (antiga) {
+      // garante inscrição com a chave atual e não deixa a antiga sobrando no banco
+      await Db.client.from('push_subscriptions').delete().eq('endpoint', antiga.endpoint);
+      await antiga.unsubscribe();
+    }
+    const sub = await reg.pushManager.subscribe({
+      userVisibleOnly: true,
+      applicationServerKey: b64ParaBytes(await chavePublica())
+    });
+    await guardar(sub);
+    try { localStorage.setItem(QUER, '1'); } catch (_) {}
+  };
+
   const desativar = async () => {
+    try { localStorage.removeItem(QUER); } catch (_) {}
     const sub = await (await registro()).pushManager.getSubscription();
     if (!sub) return;
     await Db.client.from('push_subscriptions').delete().eq('endpoint', sub.endpoint);
     await sub.unsubscribe();
+  };
+
+  // Ao abrir o app: refaz sozinho a inscrição que o navegador/Android descartou
+  // (só é possível sem perguntar se a permissão continua concedida) e devolve ao
+  // banco a que o servidor tenha apagado por considerá-la vencida.
+  const sincronizar = async () => {
+    if (!suportado() || Notification.permission !== 'granted') return;
+    const reg = await registro();
+    let sub = await reg.pushManager.getSubscription();
+    if (!sub) {
+      let quer = false;
+      try { quer = localStorage.getItem(QUER) === '1'; } catch (_) {}
+      if (!quer) return;
+      sub = await reg.pushManager.subscribe({
+        userVisibleOnly: true,
+        applicationServerKey: b64ParaBytes(await chavePublica())
+      });
+    }
+    await guardar(sub);
+  };
+
+  // Aviso na tela Hoje quando o aparelho tinha notificações e perdeu
+  const aviso = async () => {
+    if (!suportado()) return '';
+    let quer = false;
+    try { quer = localStorage.getItem(QUER) === '1'; } catch (_) {}
+    if (!quer || (await estado()) === 'ativo') return '';
+    return '<p><a class="texto-alerta" href="#lembretes"><i class="bi bi-bell-slash"></i> As notificações deste aparelho foram desativadas. Toque para reativar.</a></p>';
   };
 
   const testar = async () => {
@@ -72,5 +112,5 @@ const Notificacoes = (() => {
     return j;
   };
 
-  return { suportado, estado, ativar, desativar, testar };
+  return { suportado, estado, ativar, desativar, testar, sincronizar, aviso };
 })();
