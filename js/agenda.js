@@ -43,6 +43,7 @@ const Agenda = (() => {
           </div>
         </div>
         <button type="button" class="btn-nota ${temNota ? 'tem-nota' : ''}" data-acao="nota" title="Nota desta visita" aria-label="Nota desta visita"><i class="bi ${temNota ? 'bi-journal-check' : 'bi-journal-text'}"></i></button>
+        ${a.cancelado ? '' : '<button type="button" class="btn-nota" data-acao="roteiro" title="Roteiro/checklist desta visita" aria-label="Roteiro desta visita"><i class="bi bi-list-check"></i></button>'}
         ${a.cancelado ? '' : '<button type="button" class="btn-nota" data-acao="tarefa" title="Criar tarefa desta visita" aria-label="Criar tarefa desta visita"><i class="bi bi-clipboard-plus"></i></button>'}
         ${compacto || a.cancelado || !veic ? '' : `<button type="button" class="btn-veiculo ${a.veiculo_solicitado ? 'ok' : 'pendente'}" data-acao="veiculo"
           title="${a.veiculo_solicitado ? 'Veículo solicitado (clique para desmarcar)' : 'Veículo ainda não solicitado (clique para marcar como solicitado)'}"
@@ -260,6 +261,7 @@ const Agenda = (() => {
     ligarVeiculo(view, lista, recarregar);
     ligarNotas(view, lista, recarregar);
     ligarTarefas(view, lista);
+    Roteiro.ligarVisitas(view, lista);
 
     view.querySelectorAll('.item').forEach(li => {
       const a = lista.find(x => x.id === li.dataset.id);

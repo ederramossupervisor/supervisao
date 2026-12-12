@@ -244,3 +244,30 @@ mark { background: #FFE9A6; color: inherit; padding: 0 1px; border-radius: 2px; 
 .btn-origem { background: var(--accent-soft); color: var(--accent-dark); border: 0; border-radius: 999px; padding: 2px 10px; font-size: .78rem; white-space: nowrap; }
 .btn-origem:hover { filter: brightness(.96); }
 .btn-origem:disabled { opacity: .6; cursor: wait; }
+
+/* ---------- Roteiro de visita ---------- */
+.rot-prog { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; margin-bottom: 14px; position: sticky; top: calc(var(--topo-h) + env(safe-area-inset-top)); z-index: 5; }
+.rot-prog .progress { height: 8px; margin-top: 6px; }
+.rot-prog .progress-bar { background: var(--ok); transition: width .2s; }
+.rot-secao { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; margin-bottom: 10px; }
+.rot-secao summary { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 12px 14px; cursor: pointer; font-weight: 700; list-style: none; }
+.rot-secao summary::-webkit-details-marker { display: none; }
+.rot-secao summary::before { content: '\F285'; font-family: 'bootstrap-icons'; font-weight: 400; margin-right: 8px; transition: transform .15s; }
+.rot-secao[open] summary::before { transform: rotate(90deg); }
+.rot-sec-titulo { flex: 1; }
+.rot-sec-cont { font-weight: 400; font-size: .88rem; color: var(--ink-2); white-space: nowrap; }
+.rot-lista { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--line); }
+.rot-item { padding: 12px 14px; border-bottom: 1px solid var(--line); }
+.rot-item:last-child { border-bottom: 0; }
+.rot-item.nc { background: #FFF6F6; }
+.rot-texto { margin-bottom: 8px; overflow-wrap: anywhere; }
+.rot-botoes { display: flex; flex-wrap: wrap; gap: 6px; }
+.rot-b { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 4px 12px; border: 1px solid #C5CBD5; background: var(--surface); color: var(--ink-2); border-radius: 999px; font-size: .9rem; }
+.rot-b.sel.rot-ok { background: var(--ok-soft); border-color: var(--ok); color: var(--ok); font-weight: 700; }
+.rot-b.sel.rot-nc { background: #FBE4E4; border-color: #C0262D; color: #C0262D; font-weight: 700; }
+.rot-b.sel.rot-na { background: #EEF0F4; border-color: var(--ink-2); color: var(--ink); font-weight: 700; }
+.rot-b.rot-nota { padding: 4px 10px; }
+.rot-obs { margin-top: 8px; }
+.so-pendentes .rot-item.resp { display: none; }
+.rot-rodape { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 18px; }
+@media (max-width: 480px) { .rot-b span { display: none; } .rot-b { padding: 4px 14px; } .rot-b.sel span { display: inline; } }

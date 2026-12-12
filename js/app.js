@@ -7,6 +7,7 @@ const App = (() => {
     biblioteca: { rotulo: 'Biblioteca', icone: 'bi-folder2-open', modulo: Biblioteca },
     pareceres: { rotulo: 'Pareceres', icone: 'bi-file-earmark-text', modulo: Pareceres },
     circuito: { rotulo: 'Circuito', icone: 'bi-flag', modulo: Circuito, nav: false },
+    roteiro: { rotulo: 'Roteiro', icone: 'bi-list-check', modulo: Roteiro, nav: false },
     lembretes: { rotulo: 'Lembretes', icone: 'bi-bell', modulo: Lembretes, nav: false },
     busca: { rotulo: 'Buscar', icone: 'bi-search', modulo: Busca, nav: false }
   };
@@ -125,7 +126,7 @@ const App = (() => {
     Auth.aoMudar(s => setTimeout(() => aplicarSessao(s), 0));
   };
 
-  return { iniciar, opcoesEscolas, nomeEscola };
+  return { iniciar, opcoesEscolas, nomeEscola, recarregar: render };
 })();
 
 document.addEventListener('DOMContentLoaded', App.iniciar);
