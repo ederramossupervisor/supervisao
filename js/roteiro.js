@@ -145,6 +145,7 @@ const Roteiro = (() => {
         </div>
       </div>
       <p class="small text-secondary">${Utils.esc(def.quando)} <span class="text-nowrap">Fonte: ${Utils.esc(def.fonte)}.</span></p>
+      ${def.rascunho ? `<div class="alert alert-warning small py-2"><i class="bi bi-exclamation-triangle"></i> ${Utils.esc(RoteiroConteudo.AVISO_RASCUNHO)}</div>` : ''}
 
       <div class="rot-prog" aria-live="polite">
         <div id="rot-prog-texto"></div>
@@ -295,14 +296,44 @@ const Roteiro = (() => {
     if (aberto) detalhe(view, aberto); else await lista(view);
   };
 
+  // Roteiro certo para a VT do Circuito (null se a visita não for VT ou a VT não tiver roteiro)
+  const tipoDaVisita = async ag => {
+    if (!ag.vt_id) return null;
+    const { data, error } = await Db.client.from('cronograma_vts').select('tematica, cronograma_etapas(nome)').eq('id', ag.vt_id).maybeSingle();
+    if (error || !data) return null;
+    return RoteiroConteudo.tipoDaVt(data.cronograma_etapas?.nome, data.tematica);
+  };
+
   // Chamado pelo botão de checklist de uma visita da Agenda
   const daVisita = async ag => {
+    const ir = () => { location.hash === '#roteiro' ? App.recarregar() : (location.hash = '#roteiro'); };
     try {
       const { data, error } = await Db.client.from('roteiros_visita').select(SELECAO).eq('agendamento_id', ag.id).order('created_at').limit(1);
       if (error) throw traduzir(error);
-      if (data[0]) { aberto = aplicarSujo(data[0]); location.hash === '#roteiro' ? App.recarregar() : (location.hash = '#roteiro'); return; }
-      formularioNovo({ escola_id: ag.escola_id, data: ag.data, agendamento_id: ag.id }, () => { location.hash === '#roteiro' ? App.recarregar() : (location.hash = '#roteiro'); });
+      if (data[0]) { aberto = aplicarSujo(data[0]); ir(); return; }
+      const tipo = await tipoDaVisita(ag);
+      if (tipo) {   // VT do Circuito: já abre o roteiro daquela VT, sem perguntar
+        aberto = await criar({ tipo, escola_id: ag.escola_id, agendamento_id: ag.id, data: ag.data });
+        ir(); return;
+      }
+      formularioNovo({ escola_id: ag.escola_id, data: ag.data, agendamento_id: ag.id }, ir);
     } catch (e) { Utils.erro(e); }
+  };
+
+  // Guia somente leitura do que fazer em uma VT (usado na tela do Circuito)
+  const guiaDaVt = (etapaNome, tematica) => {
+    const tipo = RoteiroConteudo.tipoDaVt(etapaNome, tematica);
+    const def = ROT[tipo];
+    if (!def) { Utils.toast('Ainda não há roteiro para esta VT.', 'erro'); return; }
+    Modal.abrir({
+      titulo: `${etapaNome} · ${tematica}`,
+      corpo: `
+        <p class="small text-secondary">${Utils.esc(def.quando)} Fonte: ${Utils.esc(def.fonte)}.</p>
+        ${def.rascunho ? `<div class="alert alert-warning small py-2">${Utils.esc(RoteiroConteudo.AVISO_RASCUNHO)}</div>` : ''}
+        ${def.secoes.map(s => `<h3 class="h6 mt-3">${Utils.esc(s.titulo)}</h3><ul class="small ps-3">${s.itens.map(i => `<li class="mb-1">${Utils.esc(i.texto)}</li>`).join('')}</ul>`).join('')}
+        <p class="small text-secondary mb-0">Para marcar os itens durante a visita, use o botão de checklist na visita da Agenda.</p>`,
+      rodape: '<button type="button" class="btn btn-primary" data-bs-dismiss="modal">Fechar</button>'
+    });
   };
 
   // Liga o botão de checklist nos itens da Agenda
@@ -322,5 +353,5 @@ const Roteiro = (() => {
   // Ao sair da tela, a próxima entrada mostra a lista
   window.addEventListener('hashchange', () => { if (location.hash !== '#roteiro') aberto = null; });
 
-  return { render, daVisita, ligarVisitas };
+  return { render, daVisita, ligarVisitas, guiaDaVt };
 })();

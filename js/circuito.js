@@ -78,9 +78,10 @@ const Circuito = (() => {
       <p>${Utils.fmtData(et.inicio)} a ${Utils.fmtData(et.fim)} · <strong>${validas.filter(c => c.feita).length} de ${validas.length}</strong> realizadas</p>
       <div class="table-responsive"><table class="table align-middle small">
         <thead><tr><th>VT</th>${escolas.map(s => `<th>${Utils.esc(Utils.escolaCurta(s.nome))}</th>`).join('')}</tr></thead>
-        <tbody>${et.vts.map((v, i) => `<tr><th>${v.numero}. ${Utils.esc(v.tema)}</th>${celulas[i].map(c =>
+        <tbody>${et.vts.map((v, i) => `<tr><th><button type="button" class="btn btn-link p-0 text-start fw-bold" data-guia="${v.id}" aria-label="O que fazer na VT ${v.numero}: ${Utils.esc(v.tema)}">${v.numero}. ${Utils.esc(v.tema)} <i class="bi bi-info-circle"></i></button></th>${celulas[i].map(c =>
           `<td><span class="chip ${c.chip}">${c.texto}</span></td>`).join('')}</tr>`).join('')}</tbody>
       </table></div>`;
+    el.querySelectorAll('[data-guia]').forEach(b => b.onclick = () => { const v = et.vts.find(x => x.id === b.dataset.guia); Roteiro.guiaDaVt(et.nome, v.tema); });
     el.querySelector('#c-etapa').onchange = e => { etapaSel = e.target.value; render(view); };
   };
 

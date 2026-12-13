@@ -103,10 +103,10 @@ const RoteiroConteudo = (() => {
 
   const ROTEIROS = {
     est_planejamento: {
-      nome: 'Rede estadual · Planejamento (VT-3)',
-      curto: 'Estadual · Planejamento',
-      grupo: 'Rede estadual',
-      quando: 'Início do ano, na VT-3 da etapa de Planejamento.',
+      nome: 'Aspectos da Regulação Escolar · Planejamento',
+      curto: 'Regulação · Planejamento',
+      grupo: 'Circuito de Gestão',
+      quando: 'VT 03 da etapa de Planejamento (início do ano).',
       fonte: 'Caderno 3, bloco B (itens 3 e 4)',
       secoes: [
         S('est-pl-antes', 'Antes da visita', [
@@ -129,10 +129,10 @@ const RoteiroConteudo = (() => {
     },
 
     est_execucao: {
-      nome: 'Rede estadual · Execução (VT-2 e VT-1)',
-      curto: 'Estadual · Execução',
-      grupo: 'Rede estadual',
-      quando: 'Em cada trimestre letivo, nas VT-2 e VT-1 da etapa de Execução.',
+      nome: 'Aspectos da Regulação Escolar · Execução',
+      curto: 'Regulação · Execução',
+      grupo: 'Circuito de Gestão',
+      quando: 'VT de Aspectos da Regulação Escolar das etapas Execução I (VT 02), Execução II (VT 01) e Execução III (VT 01).',
       fonte: 'Caderno 3, bloco B (itens 3 e 4)',
       secoes: [
         S('est-ex-antes', 'Antes da visita', [
@@ -154,30 +154,249 @@ const RoteiroConteudo = (() => {
           'Transformar as pendências em tarefas com prazo (botão abaixo)'
         ])
       ]
+    }
+    ,
+    vt_diagnostico: {
+      nome: 'Diagnóstico e identificação de desafios',
+      curto: 'Diagnóstico',
+      grupo: 'Circuito de Gestão',
+      quando: 'VT 01 da etapa de Planejamento.',
+      fonte: 'Cronograma 2026 (temática); itens-base',
+      rascunho: true,
+      secoes: [
+        S('dg-antes', 'Antes da visita', [
+          'Levantar os dados da escola do ano anterior (resultados, frequência, aprovação e reprovação, aulas dadas)',
+          'Ler o Plano de Ação do ano anterior e as pendências deixadas na última VT'
+        ]),
+        S('dg-durante', 'Durante a visita', [
+          'Conduzir com a equipe gestora e a equipe escolar a identificação dos principais desafios, a partir dos dados',
+          'Conferir se professores e equipe pedagógica participaram do diagnóstico, e não só a direção',
+          'Priorizar os desafios e registrar as causas apontadas pela equipe',
+          'Anotar o que a escola precisa de apoio da SRE ou da SEDU'
+        ]),
+        S('dg-depois', 'Depois da visita', [
+          'Registrar a ata da VT no Sigae',
+          'Guardar os desafios priorizados para conferir na VT de aprimoramento do Plano de Ação'
+        ])
+      ]
     },
 
-    est_correcao: {
-      nome: 'Rede estadual · Correção de Rotas',
-      curto: 'Estadual · Correção de Rotas',
-      grupo: 'Rede estadual',
-      quando: 'Ao longo do 2º e 3º trimestres.',
-      fonte: 'Caderno 3, bloco B (item 3)',
+    vt_aprimoramento: {
+      nome: 'Aprimoramento do Plano de Ação',
+      curto: 'Aprimoramento do Plano',
+      grupo: 'Circuito de Gestão',
+      quando: 'VT 02 da etapa de Planejamento (antes da postagem da versão final do Plano de Ação).',
+      fonte: 'Cronograma 2026 (temática); itens-base',
+      rascunho: true,
       secoes: [
-        S('est-cr-foco', 'Nesta visita', [
-          'Orientar a equipe gestora quanto à finalização da atualização do PPP',
-          'Verificar o ponto eletrônico da escola',
-          'Conferir se as pendências das visitas anteriores foram resolvidas'
+        S('ap-antes', 'Antes da visita', [
+          'Ler a 1ª versão do Plano de Ação postada pela escola',
+          'Ter em mãos os desafios priorizados no diagnóstico'
         ]),
-        B.ponto,
-        S('est-cr-depois', 'Depois da visita', [
-          'Preencher o instrumento de monitoramento e anexá-lo à Ata no Sigae'
+        S('ap-durante', 'Durante a visita', [
+          'As ações respondem aos desafios identificados no diagnóstico',
+          'Cada ação tem responsável, prazo e forma de acompanhar o resultado',
+          'As metas são claras e possíveis de cumprir',
+          'Orientar os ajustes necessários e combinar quem os fará, antes da versão final'
+        ]),
+        S('ap-depois', 'Depois da visita', [
+          'Registrar a ata da VT no Sigae',
+          'Acompanhar se a escola postou a versão final no prazo'
+        ])
+      ]
+    },
+
+    vt_analise: {
+      nome: 'Análise da execução do Plano de Ação',
+      curto: 'Análise da execução',
+      grupo: 'Circuito de Gestão',
+      quando: 'VT 01 da etapa Execução I.',
+      fonte: 'Cronograma 2026 (temática); itens-base',
+      rascunho: true,
+      secoes: [
+        S('an-antes', 'Antes da visita', [
+          'Consultar o andamento das ações do Plano e os dados do Circuito (aulas dadas, frequência e notas)',
+          'Rever os encaminhamentos da VT anterior'
+        ]),
+        S('an-durante', 'Durante a visita', [
+          'Levantar com a equipe o que foi executado, o que está atrasado e o que não começou',
+          'Identificar os entraves de cada ação atrasada',
+          'Orientar ajustes e combinar prazos',
+          'Registrar o que a escola pede de apoio da SRE'
+        ]),
+        S('an-depois', 'Depois da visita', [
+          'Registrar a ata da VT no Sigae, com os encaminhamentos e prazos',
+          'Transformar as pendências em tarefas (botão abaixo)'
+        ])
+      ]
+    },
+
+    vt_reflexao: {
+      nome: 'Reflexão sobre a incidência das ações',
+      curto: 'Reflexão sobre as ações',
+      grupo: 'Circuito de Gestão',
+      quando: 'Execução I (VT 03), Execução II (VT 02) e Execução III (VT 02).',
+      fonte: 'Cronograma 2026 (temática); itens-base',
+      rascunho: true,
+      secoes: [
+        S('rf-antes', 'Antes da visita', [
+          'Levantar os indicadores da escola antes e depois das ações já executadas',
+          'Rever as ações do Plano que já foram realizadas'
+        ]),
+        S('rf-durante', 'Durante a visita', [
+          'Discutir com a equipe se as ações realizadas estão mudando os resultados',
+          'Separar as ações que estão funcionando das que precisam ser ajustadas ou trocadas',
+          'Ouvir professores e equipe pedagógica, não só a direção',
+          'Combinar com a equipe os ajustes e quem fará cada um'
+        ]),
+        S('rf-depois', 'Depois da visita', [
+          'Registrar a ata da VT no Sigae, com os ajustes combinados',
+          'Acompanhar os ajustes na próxima VT'
+        ])
+      ]
+    },
+
+    vt_tempo_integral: {
+      nome: 'Específica para as Escolas em Tempo Integral',
+      curto: 'Tempo Integral',
+      grupo: 'Circuito de Gestão',
+      quando: 'Só escolas em tempo integral: Execução I (VT 04) e Execução II (VT 03).',
+      fonte: 'Cronograma 2026 (temática); itens-base',
+      rascunho: true,
+      secoes: [
+        S('ti-antes', 'Antes da visita', [
+          'Obter a Instrução Técnica desta VT com o Assessor Pedagógico ou a SEDU',
+          'Rever o Plano de Ação da escola e os registros da última VT'
+        ]),
+        S('ti-durante', 'Durante a visita', [
+          'Verificar os itens específicos do tempo integral previstos na Instrução Técnica',
+          'Registrar com a equipe as dificuldades próprias do tempo integral',
+          'Orientar ajustes e combinar prazos'
+        ]),
+        S('ti-depois', 'Depois da visita', [
+          'Registrar a ata da VT no Sigae'
+        ])
+      ]
+    },
+
+    vt_prioritarias: {
+      nome: 'Exclusiva para as Escolas Prioritárias',
+      curto: 'Escolas Prioritárias',
+      grupo: 'Circuito de Gestão',
+      quando: 'Só escolas prioritárias: Execução I (VT 05), Execução II (VT 04) e Execução III (VT 04).',
+      fonte: 'Cronograma 2026 (temática); itens-base',
+      rascunho: true,
+      secoes: [
+        S('pr-antes', 'Antes da visita', [
+          'Obter a Instrução Técnica desta VT com o Assessor Pedagógico ou a SEDU',
+          'Rever os resultados da escola e o que ficou combinado na VT anterior'
+        ]),
+        S('pr-durante', 'Durante a visita', [
+          'Verificar os itens específicos das escolas prioritárias previstos na Instrução Técnica',
+          'Conferir o andamento das ações voltadas aos pontos mais críticos da escola',
+          'Orientar ajustes e combinar prazos'
+        ]),
+        S('pr-depois', 'Depois da visita', [
+          'Registrar a ata da VT no Sigae',
+          'Transformar as pendências em tarefas (botão abaixo)'
+        ])
+      ]
+    },
+
+    vt_smar: {
+      nome: 'SMAR · N1 Análise dos resultados',
+      curto: 'SMAR · N1',
+      grupo: 'Circuito de Gestão',
+      quando: 'VT da SMAR I (junho) e da SMAR II (setembro/outubro), após a preparação e homologação dos relatórios.',
+      fonte: 'Cronograma 2026 (temática); itens-base',
+      rascunho: true,
+      secoes: [
+        S('sm-antes', 'Antes da visita', [
+          'Obter o relatório da SMAR da escola (resultados do período, com a data de corte)',
+          'Separar os indicadores que mais chamam atenção'
+        ]),
+        S('sm-durante', 'Durante a visita', [
+          'Analisar os resultados com a equipe gestora e a equipe escolar',
+          'Identificar o que melhorou, o que piorou e por quê, segundo a equipe',
+          'Registrar os pontos que a escola quer levar para a revisão do Plano de Ação'
+        ]),
+        S('sm-depois', 'Depois da visita', [
+          'Registrar a ata da VT no Sigae',
+          'Levar a análise das escolas para a reunião de análise de resultados da regional (N2)'
+        ])
+      ]
+    },
+
+    vt_correcao: {
+      nome: 'Correção de Rotas · Revisão do Plano de Ação',
+      curto: 'Correção de Rotas',
+      grupo: 'Circuito de Gestão',
+      quando: 'VT da etapa Correção de Rotas I (junho/julho) e Correção de Rotas II (outubro).',
+      fonte: 'Cronograma 2026 (temática); Caderno 3 (itens de regulação)',
+      rascunho: true,
+      secoes: [
+        S('cr-antes', 'Antes da visita', [
+          'Rever os resultados da SMAR da escola e o andamento do Plano de Ação'
+        ]),
+        S('cr-durante', 'Durante a visita', [
+          'Revisar com a equipe quais ações manter, ajustar ou substituir',
+          'Conferir se as metas ainda fazem sentido diante dos resultados',
+          'Combinar quem faz cada ajuste e até quando'
+        ]),
+        S('cr-regulacao', 'Regulação, se a escola ainda tiver pendências (Caderno 3)', [
+          'Orientar a equipe quanto à finalização da atualização do PPP',
+          'Verificar o ponto eletrônico da escola'
+        ]),
+        S('cr-depois', 'Depois da visita', [
+          'Registrar a ata da VT no Sigae, com as alterações do Plano acordadas'
+        ])
+      ]
+    },
+
+    vt_balanco: {
+      nome: 'Balanço da Execução do Plano de Ação',
+      curto: 'Balanço da Execução',
+      grupo: 'Circuito de Gestão',
+      quando: 'VT 03 da etapa Execução III (fim do ano, antes do fechamento da execução do Plano).',
+      fonte: 'Cronograma 2026 (temática); Caderno 3 (relatório anual)',
+      rascunho: true,
+      secoes: [
+        S('bl-antes', 'Antes da visita', [
+          'Levantar o andamento de todas as ações do Plano no ano',
+          'Reunir os resultados do ano e as metas definidas'
+        ]),
+        S('bl-durante', 'Durante a visita', [
+          'Classificar com a equipe cada ação do Plano: feita, parcial ou não feita',
+          'Comparar os resultados alcançados com as metas',
+          'Registrar o que facilitou e o que dificultou a execução',
+          'Anotar o que a escola deve levar para o Plano do ano seguinte'
+        ]),
+        S('bl-depois', 'Depois da visita', [
+          'Registrar a ata da VT no Sigae'
         ]),
         finalizarRelatorio
       ]
     }
   };
 
+  // Escolhe o roteiro pela etapa e pela temática da VT cadastrada no Circuito
+  const tipoDaVt = (etapa, tematica) => {
+    const sem = t => String(t ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+    const e = sem(etapa), t = sem(tematica);
+    if (t.includes('regulacao')) return e.startsWith('planejamento') ? 'est_planejamento' : 'est_execucao';
+    if (t.includes('diagnostico')) return 'vt_diagnostico';
+    if (t.includes('aprimoramento')) return 'vt_aprimoramento';
+    if (t.includes('analise da execucao')) return 'vt_analise';
+    if (t.includes('reflexao')) return 'vt_reflexao';
+    if (t.includes('tempo integral')) return 'vt_tempo_integral';
+    if (t.includes('prioritaria')) return 'vt_prioritarias';
+    if (t.includes('analise dos resultados')) return 'vt_smar';
+    if (t.includes('revisao do plano')) return 'vt_correcao';
+    if (t.includes('balanco')) return 'vt_balanco';
+    return null;
+  };
+
   const itensDe = r => r.secoes.flatMap(s => s.itens.map(i => ({ ...i, secao: s.titulo })));
 
-  return { ROTEIROS, itensDe };
+  return { ROTEIROS, itensDe, tipoDaVt, AVISO_RASCUNHO: 'Roteiro-base montado a partir da temática desta VT no Cronograma 2026. Os documentos que tenho não detalham o que fazer nela: confira a Instrução Técnica da VT e ajuste os itens.' };
 })();
