@@ -5,6 +5,8 @@ const Agenda = (() => {
   const TIPOS = ['Circuito de Gestão', 'Reunião', 'Formação', 'Outro'];
   // Agendamentos antigos (sem a coluna preenchida) contam como "precisa de veículo"
   const precisaVeiculo = a => a.precisa_veiculo !== false;
+  // Compromissos sem escola (agenda pessoal) usam a finalidade como título
+  const titulo = a => (a.escolas?.nome ? Utils.escolaCurta(a.escolas.nome) : (a.finalidade || 'Compromisso'));
 
   const carregar = async () => {
     const hoje = Utils.hojeISO();
@@ -29,10 +31,10 @@ const Agenda = (() => {
           <span>${Utils.MESES_CURTOS[d.getMonth()]}</span>
         </div>
         <div class="item-corpo" data-acao="editar" role="button" tabindex="0">
-          <div class="item-titulo">${Utils.esc(Utils.escolaCurta(a.escolas?.nome))}</div>
+          <div class="item-titulo">${Utils.esc(titulo(a))}</div>
           <div class="item-meta">
             <span><i class="bi bi-clock"></i> ${Utils.fmtHora(a.hora_inicio)} às ${Utils.fmtHora(a.hora_fim)}</span>
-            <span>${Utils.esc(a.finalidade)}</span>
+            ${a.escola_id ? `<span>${Utils.esc(a.finalidade)}</span>` : '<span class="chip"><i class="bi bi-person"></i> Sem escola</span>'}
             <span class="chip">${Utils.esc(a.tipo)}</span>
             ${a.data === Utils.hojeISO() ? '<span class="chip chip-destaque">Hoje</span>' : ''}
             ${a.cancelado ? '<span class="chip chip-cancelado"><i class="bi bi-x-circle"></i> Cancelado</span>' : ''}
@@ -99,7 +101,7 @@ const Agenda = (() => {
           const { data } = await Db.client.from('notas').select('id, conteudo').eq('agendamento_id', a.id).order('created_at').limit(1);
           const conteudo = (data?.[0]?.conteudo ?? '').trim();
           Tarefas.nova({
-            titulo: `Providências - ${Utils.escolaCurta(a.escolas?.nome)} - ${Utils.fmtData(a.data).slice(0, 5)}`,
+            titulo: `Providências - ${titulo(a)} - ${Utils.fmtData(a.data).slice(0, 5)}`,
             descricao: [
               conteudo ? `${conteudo.slice(0, 600)}${conteudo.length > 600 ? '…' : ''}` : '',
               `Origem: visita de ${Utils.fmtData(a.data)}${a.finalidade ? ` (${a.finalidade})` : ''}`
@@ -124,7 +126,8 @@ const Agenda = (() => {
       btn.addEventListener('click', async e => {
         e.stopPropagation();
         btn.disabled = true;
-        try { await Notas.daVisita(a, aoMudar); } catch (err) { Utils.erro(err); } finally { btn.disabled = false; }
+        // sem escola, o título da nota usa a finalidade
+        try { await Notas.daVisita({ ...a, escolas: a.escolas ?? { nome: titulo(a) } }, aoMudar); } catch (err) { Utils.erro(err); } finally { btn.disabled = false; }
       });
     });
   };
@@ -135,8 +138,8 @@ const Agenda = (() => {
       titulo: novo ? 'Novo agendamento' : 'Editar agendamento',
       corpo: `
         <form id="f-ag" novalidate>
-          <label class="form-label" for="fa-escola">Escola</label>
-          <select id="fa-escola" name="escola_id" class="form-select mb-3" required>${App.opcoesEscolas(a?.escola_id, 'Selecione a escola', true)}</select>
+          <label class="form-label" for="fa-escola">Escola <span class="text-muted">(opcional)</span></label>
+          <select id="fa-escola" name="escola_id" class="form-select mb-3">${App.opcoesEscolas(a?.escola_id, 'Sem escola (compromisso pessoal)')}</select>
           <div class="row g-3 mb-3">
             <div class="col-12 col-sm-4">
               <label class="form-label" for="fa-data">Data</label>
@@ -175,12 +178,12 @@ const Agenda = (() => {
         </form>`,
       aoSalvar: async root => {
         const f = root.querySelector('#f-ag');
-        const obrigatorios = ['escola_id', 'data', 'hora_inicio', 'hora_fim', 'finalidade'];
+        const obrigatorios = ['data', 'hora_inicio', 'hora_fim', 'finalidade'];
         const falta = obrigatorios.find(n => !f[n].value.trim());
-        if (falta) { f[falta].focus(); Utils.toast('Preencha escola, data, horário e finalidade.', 'erro'); return false; }
+        if (falta) { f[falta].focus(); Utils.toast('Preencha data, horário e finalidade.', 'erro'); return false; }
         if (f.hora_fim.value <= f.hora_inicio.value) { f.hora_fim.focus(); Utils.toast('O horário final deve ser depois do inicial.', 'erro'); return false; }
         const dados = {
-          escola_id: f.escola_id.value,
+          escola_id: f.escola_id.value || null,
           vt_id: f.vt_id.value || null,
           data: f.data.value,
           hora_inicio: f.hora_inicio.value,
@@ -308,5 +311,5 @@ const Agenda = (() => {
     formulario(data, aoMudar);
   };
 
-  return { render, itemHtml, ligarVeiculo, ligarNotas, ligarTarefas, comNota, precisaVeiculo, abrirPorId };
+  return { render, itemHtml, titulo, ligarVeiculo, ligarNotas, ligarTarefas, comNota, precisaVeiculo, abrirPorId };
 })();
