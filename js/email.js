@@ -8,7 +8,7 @@ const Email = (() => {
   const gerar = ags => {
     const ordenados = [...ags].sort((a, b) => (a.data + a.hora_inicio).localeCompare(b.data + b.hora_inicio));
     const blocos = ordenados.map(a =>
-      `Destino: ${a.escolas?.nome ?? ''}\n` +
+      `Destino: ${a.escolas?.nome ?? 'A informar'}\n` +
       `Horário: ${Utils.fmtHora(a.hora_inicio)} às ${Utils.fmtHora(a.hora_fim)}\n` +
       `Data: ${Utils.fmtData(a.data)}\n` +
       `Finalidade: ${a.finalidade}`
