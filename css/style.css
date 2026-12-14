@@ -281,3 +281,13 @@ mark { background: #FFE9A6; color: inherit; padding: 0 1px; border-radius: 2px; 
 .esc-lista { max-height: 50vh; overflow-y: auto; border: 1px solid var(--line); border-radius: 8px; }
 .esc-op { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-bottom: 1px solid var(--line); cursor: pointer; margin: 0; }
 .esc-op:last-child { border-bottom: 0; }
+
+/* Agendamentos recorrentes */
+.rep-opcoes { background: #F6F7FA; border-radius: 8px; padding: 10px 12px; font-size: .9rem; }
+.rep-num { width: 5rem; }
+.rep-sel { width: auto; }
+.rep-dias { display: flex; flex-wrap: wrap; gap: 6px; }
+.rep-dia input { position: absolute; opacity: 0; pointer-events: none; }
+.rep-dia span { display: inline-block; min-width: 2.6rem; text-align: center; padding: 3px 8px; border: 1px solid #D5D9E2; border-radius: 999px; background: #fff; cursor: pointer; font-size: .85rem; }
+.rep-dia input:checked + span { background: var(--accent); border-color: var(--accent); color: #fff; }
+.rep-dia input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: 2px; }

@@ -37,6 +37,7 @@ const Agenda = (() => {
             ${a.escola_id ? `<span>${Utils.esc(a.finalidade)}</span>` : '<span class="chip"><i class="bi bi-person"></i> Sem escola</span>'}
             <span class="chip">${Utils.esc(a.tipo)}</span>
             ${a.data === Utils.hojeISO() ? '<span class="chip chip-destaque">Hoje</span>' : ''}
+            ${a.serie_id ? '<span class="chip" title="Faz parte de um agendamento recorrente"><i class="bi bi-arrow-repeat"></i> Recorrente</span>' : ''}
             ${a.cancelado ? '<span class="chip chip-cancelado"><i class="bi bi-x-circle"></i> Cancelado</span>' : ''}
             ${temNota === true && !a.cancelado ? '<span class="chip chip-ok"><i class="bi bi-journal-check"></i> Com nota</span>' : ''}
             ${temNota === false && !a.cancelado ? '<span class="chip chip-alerta"><i class="bi bi-journal-x"></i> Sem nota</span>' : ''}
@@ -133,6 +134,49 @@ const Agenda = (() => {
     });
   };
 
+  // Lê a regra de repetição do formulário (null = não repete)
+  const lerRecorrencia = root => {
+    const freq = root.querySelector('#fa-rep')?.value;
+    if (!freq) return null;
+    const fim = root.querySelector('#fa-rep-fim').value === 'data'
+      ? { tipo: 'data', data: root.querySelector('#fa-rep-ate').value }
+      : { tipo: 'n', n: Number(root.querySelector('#fa-rep-qtd').value) };
+    const r = { freq, fim };
+    if (freq === 'personalizada') {
+      r.n = Number(root.querySelector('#fa-rep-n').value);
+      r.un = root.querySelector('#fa-rep-un').value;
+      r.dias = r.un === 'semana' ? [...root.querySelectorAll('#fa-rep-dias input:checked')].map(c => Number(c.value)) : [];
+    }
+    return r;
+  };
+
+  // Mostra/esconde as opções de repetição e o resumo ("serão criados N agendamentos")
+  const ligarRecorrencia = root => {
+    const sel = root.querySelector('#fa-rep');
+    if (!sel) return;
+    const q = id => root.querySelector(id);
+    const atualizar = () => {
+      const freq = sel.value;
+      q('#fa-rep-opcoes').hidden = !freq;
+      q('#fa-rep-custom').hidden = freq !== 'personalizada';
+      q('#fa-rep-dias').hidden = !(freq === 'personalizada' && q('#fa-rep-un').value === 'semana');
+      const porData = q('#fa-rep-fim').value === 'data';
+      q('#fa-rep-qtd-grupo').hidden = porData;
+      q('#fa-rep-ate').hidden = !porData;
+      const resumo = q('#fa-rep-resumo');
+      const inicio = q('#fa-data').value;
+      if (!freq) return;
+      if (!inicio) { resumo.textContent = 'Escolha a data do primeiro agendamento.'; return; }
+      const { datas, truncado } = Recorrencia.datas(inicio, lerRecorrencia(root));
+      resumo.textContent = !datas.length
+        ? (porData ? 'Informe uma data final igual ou depois da data inicial.' : 'Nenhuma data gerada.')
+        : `Serão criados ${datas.length} agendamentos: de ${Utils.fmtData(datas[0])} até ${Utils.fmtData(datas[datas.length - 1])}.${truncado ? ` (limite de ${Recorrencia.MAX} por vez)` : ''}`;
+    };
+    root.querySelector('#f-ag').addEventListener('input', atualizar);
+    root.querySelector('#f-ag').addEventListener('change', atualizar);
+    atualizar();
+  };
+
   const formulario = (a, aoMudar) => {
     const novo = !a;
     const el = Modal.abrir({
@@ -155,6 +199,49 @@ const Agenda = (() => {
               <input id="fa-fim" name="hora_fim" type="time" class="form-control" required value="${Utils.horaInput(a?.hora_fim)}">
             </div>
           </div>
+          ${novo ? `
+          <label class="form-label" for="fa-rep">Repetir</label>
+          <select id="fa-rep" class="form-select mb-3">
+            <option value="">Não repete</option>
+            <option value="diaria">Diariamente</option>
+            <option value="semanal">Semanalmente</option>
+            <option value="quinzenal">Quinzenalmente</option>
+            <option value="mensal">Mensalmente</option>
+            <option value="semestral">Semestralmente</option>
+            <option value="anual">Anualmente</option>
+            <option value="personalizada">Personalizado…</option>
+          </select>
+          <div id="fa-rep-opcoes" class="rep-opcoes mb-3" hidden>
+            <div id="fa-rep-custom" hidden>
+              <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+                <span>A cada</span>
+                <input id="fa-rep-n" type="number" min="1" max="99" value="1" class="form-control form-control-sm rep-num" aria-label="Intervalo">
+                <select id="fa-rep-un" class="form-select form-select-sm rep-sel" aria-label="Unidade">
+                  <option value="dia">dia(s)</option><option value="semana">semana(s)</option><option value="mes">mês(es)</option><option value="ano">ano(s)</option>
+                </select>
+              </div>
+              <div id="fa-rep-dias" class="rep-dias mb-2" hidden>
+                ${Utils.DIAS_CURTOS.map((d, i) => `<label class="rep-dia"><input type="checkbox" value="${i}"><span>${d}</span></label>`).join('')}
+              </div>
+            </div>
+            <div class="d-flex flex-wrap align-items-center gap-2">
+              <span>Termina</span>
+              <select id="fa-rep-fim" class="form-select form-select-sm rep-sel" aria-label="Como termina">
+                <option value="n">após</option><option value="data">em</option>
+              </select>
+              <span id="fa-rep-qtd-grupo" class="d-inline-flex align-items-center gap-2">
+                <input id="fa-rep-qtd" type="number" min="2" max="${Recorrencia.MAX}" value="10" class="form-control form-control-sm rep-num" aria-label="Número de ocorrências"> ocorrências
+              </span>
+              <input id="fa-rep-ate" type="date" class="form-control form-control-sm rep-sel" aria-label="Data final" hidden>
+            </div>
+            <div class="form-text" id="fa-rep-resumo"></div>
+          </div>` : ''}
+          ${!novo && a.serie_id ? `
+          <label class="form-label" for="fa-escopo"><i class="bi bi-arrow-repeat"></i> Alterações e exclusão valem para</label>
+          <select id="fa-escopo" class="form-select mb-3">
+            <option value="este">Somente este agendamento</option>
+            <option value="seguintes">Este e os próximos da série</option>
+          </select>` : ''}
           <label class="form-label" for="fa-vt">VT do Circuito</label>
           <select id="fa-vt" name="vt_id" class="form-select mb-3"><option value="${a?.vt_id ?? ''}">${a?.vt_id ? 'Carregando…' : 'Não é VT do Circuito'}</option></select>
           <label class="form-label" for="fa-fin">Finalidade</label>
@@ -197,19 +284,48 @@ const Agenda = (() => {
           veiculo_solicitado: f.precisa_veiculo.checked && f.veiculo_solicitado.checked,
           cancelado: f.cancelado.checked
         };
-        const q = novo ? Db.client.from('agendamentos').insert(dados) : Db.client.from('agendamentos').update(dados).eq('id', a.id);
-        const { error } = await q;
-        if (error) throw error;
-        Utils.toast(novo ? 'Agendamento criado.' : 'Agendamento atualizado.');
+        if (novo) {
+          const rec = lerRecorrencia(root);
+          if (rec) {
+            const { datas } = Recorrencia.datas(dados.data, rec);
+            if (!datas.length) { Utils.toast('A repetição não gerou nenhuma data. Confira o término.', 'erro'); return false; }
+            const serie = datas.length > 1 ? crypto.randomUUID() : null;
+            const { error } = await Db.client.from('agendamentos').insert(datas.map(d => ({ ...dados, data: d, serie_id: serie })));
+            if (error) throw error;
+            Utils.toast(`${datas.length} agendamento${datas.length > 1 ? 's' : ''} criado${datas.length > 1 ? 's' : ''}.`);
+          } else {
+            const { error } = await Db.client.from('agendamentos').insert(dados);
+            if (error) throw error;
+            Utils.toast('Agendamento criado.');
+          }
+        } else if (a.serie_id && root.querySelector('#fa-escopo')?.value === 'seguintes') {
+          const { data: alvo, error: e1 } = await Db.client.from('agendamentos').select('id, data').eq('serie_id', a.serie_id).gte('data', a.data);
+          if (e1) throw e1;
+          const delta = Math.round((Utils.paraData(dados.data) - Utils.paraData(a.data)) / 86400000);
+          const { data: _data, ...resto } = dados;
+          const desloca = iso => { const d = Utils.paraData(iso); d.setDate(d.getDate() + delta); return Utils.paraISO(d); };
+          const res = await Promise.all(alvo.map(x => Db.client.from('agendamentos')
+            .update(delta ? { ...resto, data: desloca(x.data) } : resto).eq('id', x.id)));
+          const falha = res.find(r => r.error);
+          if (falha) throw falha.error;
+          Utils.toast(`${alvo.length} agendamentos atualizados.`);
+        } else {
+          const { error } = await Db.client.from('agendamentos').update(dados).eq('id', a.id);
+          if (error) throw error;
+          Utils.toast('Agendamento atualizado.');
+        }
         aoMudar();
       },
       aoExcluir: novo ? null : async () => {
-        const { error } = await Db.client.from('agendamentos').delete().eq('id', a.id);
+        const seguintes = a.serie_id && el.querySelector('#fa-escopo')?.value === 'seguintes';
+        const q = Db.client.from('agendamentos').delete();
+        const { error } = await (seguintes ? q.eq('serie_id', a.serie_id).gte('data', a.data) : q.eq('id', a.id));
         if (error) throw error;
-        Utils.toast('Agendamento excluído.');
+        Utils.toast(seguintes ? 'Agendamentos excluídos.' : 'Agendamento excluído.');
         aoMudar();
       }
     });
+    ligarRecorrencia(el);
     const obs = el.querySelector('#fa-obs');
     const obsLinks = el.querySelector('#fa-obs-links');
     const atualizarLinks = () => {
