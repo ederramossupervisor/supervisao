@@ -134,49 +134,6 @@ const Agenda = (() => {
     });
   };
 
-  // Lê a regra de repetição do formulário (null = não repete)
-  const lerRecorrencia = root => {
-    const freq = root.querySelector('#fa-rep')?.value;
-    if (!freq) return null;
-    const fim = root.querySelector('#fa-rep-fim').value === 'data'
-      ? { tipo: 'data', data: root.querySelector('#fa-rep-ate').value }
-      : { tipo: 'n', n: Number(root.querySelector('#fa-rep-qtd').value) };
-    const r = { freq, fim };
-    if (freq === 'personalizada') {
-      r.n = Number(root.querySelector('#fa-rep-n').value);
-      r.un = root.querySelector('#fa-rep-un').value;
-      r.dias = r.un === 'semana' ? [...root.querySelectorAll('#fa-rep-dias input:checked')].map(c => Number(c.value)) : [];
-    }
-    return r;
-  };
-
-  // Mostra/esconde as opções de repetição e o resumo ("serão criados N agendamentos")
-  const ligarRecorrencia = root => {
-    const sel = root.querySelector('#fa-rep');
-    if (!sel) return;
-    const q = id => root.querySelector(id);
-    const atualizar = () => {
-      const freq = sel.value;
-      q('#fa-rep-opcoes').hidden = !freq;
-      q('#fa-rep-custom').hidden = freq !== 'personalizada';
-      q('#fa-rep-dias').hidden = !(freq === 'personalizada' && q('#fa-rep-un').value === 'semana');
-      const porData = q('#fa-rep-fim').value === 'data';
-      q('#fa-rep-qtd-grupo').hidden = porData;
-      q('#fa-rep-ate').hidden = !porData;
-      const resumo = q('#fa-rep-resumo');
-      const inicio = q('#fa-data').value;
-      if (!freq) return;
-      if (!inicio) { resumo.textContent = 'Escolha a data do primeiro agendamento.'; return; }
-      const { datas, truncado } = Recorrencia.datas(inicio, lerRecorrencia(root));
-      resumo.textContent = !datas.length
-        ? (porData ? 'Informe uma data final igual ou depois da data inicial.' : 'Nenhuma data gerada.')
-        : `Serão criados ${datas.length} agendamentos: de ${Utils.fmtData(datas[0])} até ${Utils.fmtData(datas[datas.length - 1])}.${truncado ? ` (limite de ${Recorrencia.MAX} por vez)` : ''}`;
-    };
-    root.querySelector('#f-ag').addEventListener('input', atualizar);
-    root.querySelector('#f-ag').addEventListener('change', atualizar);
-    atualizar();
-  };
-
   const formulario = (a, aoMudar) => {
     const novo = !a;
     const el = Modal.abrir({
@@ -199,43 +156,7 @@ const Agenda = (() => {
               <input id="fa-fim" name="hora_fim" type="time" class="form-control" required value="${Utils.horaInput(a?.hora_fim)}">
             </div>
           </div>
-          ${novo ? `
-          <label class="form-label" for="fa-rep">Repetir</label>
-          <select id="fa-rep" class="form-select mb-3">
-            <option value="">Não repete</option>
-            <option value="diaria">Diariamente</option>
-            <option value="semanal">Semanalmente</option>
-            <option value="quinzenal">Quinzenalmente</option>
-            <option value="mensal">Mensalmente</option>
-            <option value="semestral">Semestralmente</option>
-            <option value="anual">Anualmente</option>
-            <option value="personalizada">Personalizado…</option>
-          </select>
-          <div id="fa-rep-opcoes" class="rep-opcoes mb-3" hidden>
-            <div id="fa-rep-custom" hidden>
-              <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
-                <span>A cada</span>
-                <input id="fa-rep-n" type="number" min="1" max="99" value="1" class="form-control form-control-sm rep-num" aria-label="Intervalo">
-                <select id="fa-rep-un" class="form-select form-select-sm rep-sel" aria-label="Unidade">
-                  <option value="dia">dia(s)</option><option value="semana">semana(s)</option><option value="mes">mês(es)</option><option value="ano">ano(s)</option>
-                </select>
-              </div>
-              <div id="fa-rep-dias" class="rep-dias mb-2" hidden>
-                ${Utils.DIAS_CURTOS.map((d, i) => `<label class="rep-dia"><input type="checkbox" value="${i}"><span>${d}</span></label>`).join('')}
-              </div>
-            </div>
-            <div class="d-flex flex-wrap align-items-center gap-2">
-              <span>Termina</span>
-              <select id="fa-rep-fim" class="form-select form-select-sm rep-sel" aria-label="Como termina">
-                <option value="n">após</option><option value="data">em</option>
-              </select>
-              <span id="fa-rep-qtd-grupo" class="d-inline-flex align-items-center gap-2">
-                <input id="fa-rep-qtd" type="number" min="2" max="${Recorrencia.MAX}" value="10" class="form-control form-control-sm rep-num" aria-label="Número de ocorrências"> ocorrências
-              </span>
-              <input id="fa-rep-ate" type="date" class="form-control form-control-sm rep-sel" aria-label="Data final" hidden>
-            </div>
-            <div class="form-text" id="fa-rep-resumo"></div>
-          </div>` : ''}
+          ${novo ? Recorrencia.camposHtml('fa') : ''}
           ${!novo && a.serie_id ? `
           <label class="form-label" for="fa-escopo"><i class="bi bi-arrow-repeat"></i> Alterações e exclusão valem para</label>
           <select id="fa-escopo" class="form-select mb-3">
@@ -285,7 +206,7 @@ const Agenda = (() => {
           cancelado: f.cancelado.checked
         };
         if (novo) {
-          const rec = lerRecorrencia(root);
+          const rec = Recorrencia.ler(root, 'fa');
           if (rec) {
             const { datas } = Recorrencia.datas(dados.data, rec);
             if (!datas.length) { Utils.toast('A repetição não gerou nenhuma data. Confira o término.', 'erro'); return false; }
@@ -325,7 +246,7 @@ const Agenda = (() => {
         aoMudar();
       }
     });
-    ligarRecorrencia(el);
+    Recorrencia.ligar(el, 'fa', { form: '#f-ag', data: '#fa-data', rotulo: 'a data' });
     const obs = el.querySelector('#fa-obs');
     const obsLinks = el.querySelector('#fa-obs-links');
     const atualizarLinks = () => {

@@ -33,12 +33,13 @@ const Hoje = (() => {
         .eq('cancelado', false).gte('data', hoje).order('data').order('hora_inicio').limit(6),
       Db.client.from('tarefas').select('*, escolas(nome), agendamentos(data)')
         .eq('status', 'pendente')
-        .order('prazo', { ascending: true, nullsFirst: false }).limit(8),
+        .order('prazo', { ascending: true, nullsFirst: false }).limit(60),
       Db.client.from('lembretes').select('*')
         .gte('data_hora', inicioDia.toISOString()).lt('data_hora', fimDia.toISOString()).order('data_hora')
     ]);
     if (ag.error) throw ag.error;
     if (ta.error) throw ta.error;
+    ta.data = Tarefas.proximasDaSerie(ta.data).slice(0, 8);
     if (le.error) throw le.error;
 
     const semVeiculo = ag.data.filter(a => Agenda.precisaVeiculo(a) && !a.veiculo_solicitado).length;

@@ -25,6 +25,18 @@ const Tarefas = (() => {
     return data;
   };
 
+  // Em séries recorrentes, só a próxima tarefa pendente de cada série aparece nas listas
+  // (lista já ordenada por prazo); as seguintes aparecem quando a atual for concluída
+  const proximasDaSerie = lista => {
+    const vistas = new Set();
+    return lista.filter(t => {
+      if (!t.serie_id) return true;
+      if (vistas.has(t.serie_id)) return false;
+      vistas.add(t.serie_id);
+      return true;
+    });
+  };
+
   const itemHtml = t => {
     const feita = t.status === 'concluida';
     const atrasada = !feita && t.prazo && t.prazo < Utils.hojeISO();
@@ -36,6 +48,7 @@ const Tarefas = (() => {
           <div class="item-meta">
             ${t.escolas ? `<span>${Utils.esc(Utils.escolaCurta(t.escolas.nome))}</span>` : ''}
             ${t.prazo ? `<span class="${atrasada ? 'texto-alerta' : ''}"><i class="bi bi-calendar3"></i> ${atrasada ? 'Venceu em ' : ''}${Utils.fmtData(t.prazo)}</span>` : ''}
+            ${t.serie_id ? '<span class="chip" title="Tarefa recorrente"><i class="bi bi-arrow-repeat"></i> Recorrente</span>' : ''}
             ${t.prioridade === 'alta' && !feita ? '<span class="chip chip-alerta">Prioridade alta</span>' : ''}
           </div>
         </div>
@@ -107,6 +120,13 @@ const Tarefas = (() => {
               </select>
             </div>
           </div>
+          ${novo ? `<div class="mt-3">${Recorrencia.camposHtml('ft')}</div>` : ''}
+          ${!novo && t.serie_id && t.prazo ? `
+          <label class="form-label mt-3" for="ft-escopo"><i class="bi bi-arrow-repeat"></i> Alterações e exclusão valem para</label>
+          <select id="ft-escopo" class="form-select">
+            <option value="este">Somente esta tarefa</option>
+            <option value="seguintes">Esta e as próximas pendentes da série</option>
+          </select>` : ''}
         </form>`,
       aoSalvar: async root => {
         const form = root.querySelector('#f-tarefa');
@@ -120,26 +140,58 @@ const Tarefas = (() => {
         };
         // Tarefa nova vinda de uma nota ou visita guarda de onde saiu
         if (novo) { dados.nota_id = base.nota_id ?? null; dados.agendamento_id = base.agendamento_id ?? null; }
-        const q = novo ? Db.client.from('tarefas').insert(dados) : Db.client.from('tarefas').update(dados).eq('id', t.id);
-        const { error } = await q;
-        if (error) throw error;
-        Utils.toast(novo ? 'Tarefa criada.' : 'Tarefa atualizada.');
+        if (novo) {
+          const rec = Recorrencia.ler(root, 'ft');
+          if (rec) {
+            if (!dados.prazo) { form.prazo.focus(); Utils.toast('Para repetir, informe o prazo da primeira tarefa.', 'erro'); return false; }
+            const { datas } = Recorrencia.datas(dados.prazo, rec);
+            if (!datas.length) { Utils.toast('A repetição não gerou nenhuma data. Confira o término.', 'erro'); return false; }
+            const serie = datas.length > 1 ? crypto.randomUUID() : null;
+            const { error } = await Db.client.from('tarefas').insert(datas.map(d => ({ ...dados, prazo: d, serie_id: serie })));
+            if (error) throw error;
+            Utils.toast(`${datas.length} tarefa${datas.length > 1 ? 's' : ''} criada${datas.length > 1 ? 's' : ''}.`);
+          } else {
+            const { error } = await Db.client.from('tarefas').insert(dados);
+            if (error) throw error;
+            Utils.toast('Tarefa criada.');
+          }
+        } else if (t.serie_id && t.prazo && root.querySelector('#ft-escopo')?.value === 'seguintes') {
+          const { data: alvo, error: e1 } = await Db.client.from('tarefas').select('id, prazo')
+            .eq('serie_id', t.serie_id).gte('prazo', t.prazo).or(`status.eq.pendente,id.eq.${t.id}`);
+          if (e1) throw e1;
+          const { prazo: novoPrazo, ...resto } = dados;
+          const delta = novoPrazo ? Math.round((Utils.paraData(novoPrazo) - Utils.paraData(t.prazo)) / 86400000) : 0;
+          const res = await Promise.all(alvo.map(x => Db.client.from('tarefas')
+            .update(delta ? { ...resto, prazo: somarDias(x.prazo, delta) } : resto).eq('id', x.id)));
+          const falha = res.find(r => r.error);
+          if (falha) throw falha.error;
+          Utils.toast(`${alvo.length} tarefas atualizadas.`);
+        } else {
+          const { error } = await Db.client.from('tarefas').update(dados).eq('id', t.id);
+          if (error) throw error;
+          Utils.toast('Tarefa atualizada.');
+        }
         aoMudar();
       },
       aoExcluir: novo ? null : async () => {
-        const { error } = await Db.client.from('tarefas').delete().eq('id', t.id);
+        const seguintes = t.serie_id && t.prazo && el.querySelector('#ft-escopo')?.value === 'seguintes';
+        const q = Db.client.from('tarefas').delete();
+        const { error } = await (seguintes
+          ? q.eq('serie_id', t.serie_id).gte('prazo', t.prazo).or(`status.eq.pendente,id.eq.${t.id}`)
+          : q.eq('id', t.id));
         if (error) throw error;
-        Utils.toast('Tarefa excluída.');
+        Utils.toast(seguintes ? 'Tarefas excluídas.' : 'Tarefa excluída.');
         aoMudar();
       }
     });
+    Recorrencia.ligar(el, 'ft', { form: '#f-tarefa', data: '#ft-prazo', rotulo: 'o prazo' });
     setTimeout(() => el.querySelector('#ft-titulo')?.focus(), 300);
   };
 
   const render = async view => {
     cache = await carregar();
     const lista = filtroEscola ? cache.filter(t => t.escola_id === filtroEscola) : cache;
-    const pendentes = lista.filter(t => t.status === 'pendente');
+    const pendentes = proximasDaSerie(lista.filter(t => t.status === 'pendente'));
     const feitas = lista.filter(t => t.status === 'concluida')
       .sort((a, b) => (b.concluida_em ?? '').localeCompare(a.concluida_em ?? ''));
 
@@ -229,5 +281,5 @@ const Tarefas = (() => {
     box.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
   };
 
-  return { render, itemHtml, ligar, nova, painelRapido, prazoSugerido };
+  return { render, itemHtml, ligar, proximasDaSerie, nova, painelRapido, prazoSugerido };
 })();

@@ -54,5 +54,89 @@ const Recorrencia = (() => {
     return { datas: out, truncado };
   };
 
-  return { datas, MAX };
+
+  // ---- Campos do formulário (compartilhados por Agenda e Tarefas). p = prefixo dos ids ("fa", "ft")
+  const camposHtml = p => `
+    <label class="form-label" for="${p}-rep">Repetir</label>
+    <select id="${p}-rep" class="form-select mb-3">
+      <option value="">Não repete</option>
+      <option value="diaria">Diariamente</option>
+      <option value="semanal">Semanalmente</option>
+      <option value="quinzenal">Quinzenalmente</option>
+      <option value="mensal">Mensalmente</option>
+      <option value="semestral">Semestralmente</option>
+      <option value="anual">Anualmente</option>
+      <option value="personalizada">Personalizado…</option>
+    </select>
+    <div id="${p}-rep-opcoes" class="rep-opcoes mb-3" hidden>
+      <div id="${p}-rep-custom" hidden>
+        <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+          <span>A cada</span>
+          <input id="${p}-rep-n" type="number" min="1" max="99" value="1" class="form-control form-control-sm rep-num" aria-label="Intervalo">
+          <select id="${p}-rep-un" class="form-select form-select-sm rep-sel" aria-label="Unidade">
+            <option value="dia">dia(s)</option><option value="semana">semana(s)</option><option value="mes">mês(es)</option><option value="ano">ano(s)</option>
+          </select>
+        </div>
+        <div id="${p}-rep-dias" class="rep-dias mb-2" hidden>
+          ${Utils.DIAS_CURTOS.map((d, i) => `<label class="rep-dia"><input type="checkbox" value="${i}"><span>${d}</span></label>`).join('')}
+        </div>
+      </div>
+      <div class="d-flex flex-wrap align-items-center gap-2">
+        <span>Termina</span>
+        <select id="${p}-rep-fim" class="form-select form-select-sm rep-sel" aria-label="Como termina">
+          <option value="n">após</option><option value="data">em</option>
+        </select>
+        <span id="${p}-rep-qtd-grupo" class="d-inline-flex align-items-center gap-2">
+          <input id="${p}-rep-qtd" type="number" min="2" max="${MAX}" value="10" class="form-control form-control-sm rep-num" aria-label="Número de ocorrências"> ocorrências
+        </span>
+        <input id="${p}-rep-ate" type="date" class="form-control form-control-sm rep-sel" aria-label="Data final" hidden>
+      </div>
+      <div class="form-text" id="${p}-rep-resumo"></div>
+    </div>`;
+
+  // Lê a regra de repetição do formulário (null = não repete)
+  const ler = (root, p) => {
+    const freq = root.querySelector(`#${p}-rep`)?.value;
+    if (!freq) return null;
+    const fim = root.querySelector(`#${p}-rep-fim`).value === 'data'
+      ? { tipo: 'data', data: root.querySelector(`#${p}-rep-ate`).value }
+      : { tipo: 'n', n: Number(root.querySelector(`#${p}-rep-qtd`).value) };
+    const regra = { freq, fim };
+    if (freq === 'personalizada') {
+      regra.n = Number(root.querySelector(`#${p}-rep-n`).value);
+      regra.un = root.querySelector(`#${p}-rep-un`).value;
+      regra.dias = regra.un === 'semana' ? [...root.querySelectorAll(`#${p}-rep-dias input:checked`)].map(c => Number(c.value)) : [];
+    }
+    return regra;
+  };
+
+  // Liga as opções (mostra/esconde) e o resumo "serão criados N". dataSel = campo da data da primeira ocorrência
+  const ligar = (root, p, { form, data, rotulo }) => {
+    const sel = root.querySelector(`#${p}-rep`);
+    if (!sel) return;
+    const q = id => root.querySelector(`#${p}-${id}`);
+    const atualizar = () => {
+      const freq = sel.value;
+      q('rep-opcoes').hidden = !freq;
+      q('rep-custom').hidden = freq !== 'personalizada';
+      q('rep-dias').hidden = !(freq === 'personalizada' && q('rep-un').value === 'semana');
+      const porData = q('rep-fim').value === 'data';
+      q('rep-qtd-grupo').hidden = porData;
+      q('rep-ate').hidden = !porData;
+      if (!freq) return;
+      const resumo = q('rep-resumo');
+      const inicio = root.querySelector(data).value;
+      if (!inicio) { resumo.textContent = `Informe ${rotulo} para ver as repetições.`; return; }
+      const { datas: ds, truncado } = datas(inicio, ler(root, p));
+      resumo.textContent = !ds.length
+        ? (porData ? 'Informe uma data final igual ou depois da data inicial.' : 'Nenhuma data gerada.')
+        : `Serão criados ${ds.length} registros: de ${Utils.fmtData(ds[0])} até ${Utils.fmtData(ds[ds.length - 1])}.${truncado ? ` (limite de ${MAX} por vez)` : ''}`;
+    };
+    const f = root.querySelector(form);
+    f.addEventListener('input', atualizar);
+    f.addEventListener('change', atualizar);
+    atualizar();
+  };
+
+  return { datas, MAX, camposHtml, ler, ligar };
 })();
