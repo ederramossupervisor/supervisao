@@ -152,11 +152,18 @@ const Lembretes = (() => {
         </div>
         <div class="linha-config">
           <div class="form-check form-switch mb-0">
+            <input class="form-check-input" type="checkbox" role="switch" id="c-antes" ${cfg.antecedencia_ativo !== false ? 'checked' : ''}>
+            <label class="form-check-label" for="c-antes">Aviso antes do horário de visitas e tarefas</label>
+          </div>
+          <select id="c-antes-min" class="form-select form-select-sm" aria-label="Antecedência do aviso">${[5, 10, 15, 30, 60].map(n => `<option value="${n}" ${(cfg.antecedencia_min ?? 15) === n ? 'selected' : ''}>${n} min antes</option>`).join('')}</select>
+        </div>
+        <div class="linha-config">
+          <div class="form-check form-switch mb-0">
             <input class="form-check-input" type="checkbox" role="switch" id="c-lembretes" ${cfg.lembretes_ativo ? 'checked' : ''}>
             <label class="form-check-label" for="c-lembretes">Lembretes avulsos, na data e hora marcadas</label>
           </div>
         </div>
-        <p class="small text-secondary mt-2 mb-0">O resumo da manhã e o aviso do fim do dia chegam, cada um, em uma só notificação, no horário escolhido. A checagem roda a cada 15 minutos.</p>
+        <p class="small text-secondary mt-2 mb-0">O resumo da manhã e o aviso do fim do dia chegam, cada um, em uma só notificação, no horário escolhido. A checagem roda a cada 5 minutos; o aviso antes do horário chega entre 10 e 15 minutos antes (para a antecedência de 15 min).</p>
       </section>
 
       <div class="cabecalho mt-4">
@@ -191,6 +198,8 @@ const Lembretes = (() => {
         prazos_ativo: view.querySelector('#c-prazos').checked,
         prazos_dias: Number(view.querySelector('#c-prazos-dias').value),
         lembretes_ativo: view.querySelector('#c-lembretes').checked,
+        antecedencia_ativo: view.querySelector('#c-antes').checked,
+        antecedencia_min: Number(view.querySelector('#c-antes-min').value),
         vespera_ativo: view.querySelector('#c-vespera').checked,
         semnota_ativo: view.querySelector('#c-semnota').checked,
         fimdia_hora: Number(view.querySelector('#c-fimdia-hora').value),
@@ -200,7 +209,7 @@ const Lembretes = (() => {
       const { error } = await Db.client.from('config_notificacoes').update(dados).not('user_id', 'is', null);
       if (error) Utils.erro(error); else Utils.toast('Preferências salvas.');
     };
-    ['#c-resumo', '#c-hora', '#c-veiculo', '#c-veiculo-dias', '#c-prazos', '#c-prazos-dias', '#c-lembretes', '#c-vespera', '#c-semnota', '#c-fimdia-hora', '#c-semana', '#c-semana-hora']
+    ['#c-resumo', '#c-hora', '#c-veiculo', '#c-veiculo-dias', '#c-prazos', '#c-prazos-dias', '#c-lembretes', '#c-antes', '#c-antes-min', '#c-vespera', '#c-semnota', '#c-fimdia-hora', '#c-semana', '#c-semana-hora']
       .forEach(s => view.querySelector(s).addEventListener('change', salvarCfg));
 
     // Lembretes avulsos

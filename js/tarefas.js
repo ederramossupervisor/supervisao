@@ -47,7 +47,7 @@ const Tarefas = (() => {
           <div class="item-titulo">${Utils.esc(t.titulo)}</div>
           <div class="item-meta">
             ${t.escolas ? `<span>${Utils.esc(Utils.escolaCurta(t.escolas.nome))}</span>` : ''}
-            ${t.prazo ? `<span class="${atrasada ? 'texto-alerta' : ''}"><i class="bi bi-calendar3"></i> ${atrasada ? 'Venceu em ' : ''}${Utils.fmtData(t.prazo)}</span>` : ''}
+            ${t.prazo ? `<span class="${atrasada ? 'texto-alerta' : ''}"><i class="bi bi-calendar3"></i> ${atrasada ? 'Venceu em ' : ''}${Utils.fmtData(t.prazo)}${t.hora ? ` às ${Utils.fmtHora(t.hora)}` : ''}</span>` : ''}
             ${t.serie_id ? '<span class="chip" title="Tarefa recorrente"><i class="bi bi-arrow-repeat"></i> Recorrente</span>' : ''}
             ${t.prioridade === 'alta' && !feita ? '<span class="chip chip-alerta">Prioridade alta</span>' : ''}
           </div>
@@ -114,6 +114,10 @@ const Tarefas = (() => {
               <input id="ft-prazo" name="prazo" type="date" class="form-control" value="${base.prazo ?? ''}">
             </div>
             <div class="col-6 col-sm-3">
+              <label class="form-label" for="ft-hora">Horário <span class="text-muted">(opcional)</span></label>
+              <input id="ft-hora" name="hora" type="time" class="form-control" value="${Utils.horaInput(base.hora)}">
+            </div>
+            <div class="col-12 col-sm-6">
               <label class="form-label" for="ft-prio">Prioridade</label>
               <select id="ft-prio" name="prioridade" class="form-select">
                 ${Object.entries(ROTULO_PRIORIDADE).map(([v, r]) => `<option value="${v}" ${(base.prioridade ?? 'normal') === v ? 'selected' : ''}>${r}</option>`).join('')}
@@ -138,6 +142,9 @@ const Tarefas = (() => {
           prazo: form.prazo.value || null,
           prioridade: form.prioridade.value
         };
+        // horário só entra no envio quando preenchido (ou para limpar um que já existia)
+        const hora = form.prazo.value && form.hora.value ? form.hora.value : null;
+        if (hora || t?.hora) dados.hora = hora;
         // Tarefa nova vinda de uma nota ou visita guarda de onde saiu
         if (novo) { dados.nota_id = base.nota_id ?? null; dados.agendamento_id = base.agendamento_id ?? null; }
         if (novo) {

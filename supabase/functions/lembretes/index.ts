@@ -1,6 +1,6 @@
 // Edge Function "lembretes": envia as notificações push do app Supervisão.
 // - GET: devolve a chave pública (e cria as chaves na primeira vez)
-// - POST { acao: "cron", segredo }: chamado a cada 15 min pelo pg_cron
+// - POST { acao: "cron", segredo }: chamado a cada 5 min pelo pg_cron
 // - POST { acao: "teste", token }: envia uma notificação de teste (exige login do app)
 import { createClient } from "npm:@supabase/supabase-js@2";
 import webpush from "npm:web-push@3.6.7";
@@ -190,6 +190,60 @@ async function montarSemana(hoje, uid) {
   return { visitas: visitas.length, linhas };
 }
 
+/* ---------- aviso N minutos antes de visitas e tarefas com horário ---------- */
+// O Brasil não tem horário de verão desde 2019: o fuso de Brasília é sempre -03:00.
+const instante = (data, hora) => new Date(`${data}T${hora.slice(0, 5)}:00-03:00`);
+
+async function avisarAntes(cfg, agora, uid, hoje) {
+  const antecedencia = Number(cfg.antecedencia_min ?? 15);
+  const itens = [];
+
+  // hoje e amanhã (para horários logo após a meia-noite)
+  const { data: visitas } = await db.from("agendamentos").select("id, data, hora_inicio, hora_fim, finalidade, escolas(nome)").eq("user_id", uid)
+    .eq("cancelado", false).gte("data", hoje).lte("data", somarDias(hoje, 1));
+  for (const v of visitas ?? []) {
+    itens.push({
+      chave: `antes:ag:${v.id}:${v.data}:${v.hora_inicio.slice(0, 5)}`,
+      inicio: instante(v.data, v.hora_inicio),
+      titulo: "Visita em instantes",
+      corpo: `${fmtHora(v.hora_inicio)} às ${fmtHora(v.hora_fim)}, ${rotuloVisita(v)}`,
+      url: "./#agenda",
+    });
+  }
+  const { data: tarefas } = await db.from("tarefas").select("id, titulo, prazo, hora, escolas(nome)").eq("user_id", uid)
+    .eq("status", "pendente").not("hora", "is", null).gte("prazo", hoje).lte("prazo", somarDias(hoje, 1));
+  for (const t of tarefas ?? []) {
+    itens.push({
+      chave: `antes:ta:${t.id}:${t.prazo}:${t.hora.slice(0, 5)}`,
+      inicio: instante(t.prazo, t.hora),
+      titulo: "Tarefa em instantes",
+      corpo: `${fmtHora(t.hora)}: ${t.titulo}${t.escolas?.nome ? ` (${escolaCurta(t.escolas.nome)})` : ""}`,
+      url: "./#tarefas",
+    });
+  }
+
+  // só o que começa dentro da antecedência e ainda não começou
+  const devidos = itens.filter((i) => {
+    const min = (i.inicio.getTime() - agora.getTime()) / 60000;
+    return min > 0 && min <= antecedencia;
+  });
+  if (!devidos.length) return 0;
+
+  const { data: jaEnviadas } = await db.from("notificacoes_enviadas").select("chave").in("chave", devidos.map((i) => i.chave));
+  const enviadas = new Set((jaEnviadas ?? []).map((r) => r.chave));
+  let n = 0;
+  for (const i of devidos.sort((a, b) => a.inicio - b.inicio)) {
+    if (enviadas.has(i.chave)) continue;
+    const min = Math.max(1, Math.round((i.inicio.getTime() - Date.now()) / 60000));
+    const r = await enviarParaUsuario(uid, { title: `${i.titulo} (${min} min)`, body: i.corpo, url: i.url, tag: i.chave });
+    if (r.ok > 0) {
+      await db.from("notificacoes_enviadas").insert({ chave: i.chave });
+      n++;
+    }
+  }
+  return n;
+}
+
 /* ---------- rotina de cada supervisor ---------- */
 async function rodarUsuario(cfg, agora) {
   const uid = cfg.user_id;
@@ -270,6 +324,11 @@ async function rodarUsuario(cfg, agora) {
       }
     }
   }
+  // 5) Aviso antes do horário: visitas e tarefas com horário que começam nos próximos N minutos
+  resultado.antes = 0;
+  if (cfg.antecedencia_ativo !== false) {
+    resultado.antes = await avisarAntes(cfg, agora, uid, hoje);
+  }
   return resultado;
 }
 
@@ -278,7 +337,7 @@ async function rodar(agora = new Date()) {
   const { data: cfgs } = await db.from("config_notificacoes").select("*");
   const { data: subs } = await db.from("push_subscriptions").select("user_id");
   const comAparelho = new Set((subs ?? []).map((s) => s.user_id));
-  const total = { usuarios: 0, lembretes: 0, diario: 0, fimdia: 0, semana: 0 };
+  const total = { usuarios: 0, lembretes: 0, diario: 0, fimdia: 0, semana: 0, antes: 0 };
 
   for (const cfg of cfgs ?? []) {
     if (!comAparelho.has(cfg.user_id)) continue; // sem aparelho ativado, não há para quem enviar
@@ -286,6 +345,7 @@ async function rodar(agora = new Date()) {
       const r = await rodarUsuario(cfg, agora);
       total.usuarios++;
       total.lembretes += r.lembretes;
+      total.antes += r.antes ?? 0;
       if (r.diario === "enviado") total.diario++;
       if (r.fimdia === "enviado") total.fimdia++;
       if (r.semana === "enviado") total.semana++;

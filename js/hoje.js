@@ -1,4 +1,5 @@
 const Hoje = (() => {
+  let temporizador = null; // reabre a lista quando a próxima visita de hoje terminar
   const JANELA_SEM_NOTA_DIAS = 14;   // só avisa de visitas sem nota dos últimos 14 dias
   const MAX_SEM_NOTA = 5;
 
@@ -30,7 +31,7 @@ const Hoje = (() => {
     const fimDia = new Date(inicioDia.getTime() + 86400000);
     const [ag, ta, le] = await Promise.all([
       Db.client.from('agendamentos').select('*, escolas(nome)')
-        .eq('cancelado', false).gte('data', hoje).order('data').order('hora_inicio').limit(6),
+        .eq('cancelado', false).gte('data', hoje).order('data').order('hora_inicio').limit(30),
       Db.client.from('tarefas').select('*, escolas(nome), agendamentos(data)')
         .eq('status', 'pendente')
         .order('prazo', { ascending: true, nullsFirst: false }).limit(60),
@@ -38,6 +39,10 @@ const Hoje = (() => {
         .gte('data_hora', inicioDia.toISOString()).lt('data_hora', fimDia.toISOString()).order('data_hora')
     ]);
     if (ag.error) throw ag.error;
+    // Visitas de hoje somem da lista depois do horário de término
+    const agora = new Date();
+    const agoraHM = `${String(agora.getHours()).padStart(2, '0')}:${String(agora.getMinutes()).padStart(2, '0')}`;
+    ag.data = ag.data.filter(a => a.data > hoje || a.hora_fim.slice(0, 5) > agoraHM).slice(0, 6);
     if (ta.error) throw ta.error;
     ta.data = Tarefas.proximasDaSerie(ta.data).slice(0, 8);
     if (le.error) throw le.error;
@@ -89,6 +94,13 @@ const Hoje = (() => {
       <div class="rodape-secao"><span></span><a href="#tarefas">Ver todas as tarefas</a></div>`;
 
     const recarregar = () => render(view);
+    clearTimeout(temporizador);
+    const fins = ag.data.filter(a => a.data === hoje).map(a => a.hora_fim.slice(0, 5)).sort();
+    if (fins.length) {
+      const [h, m] = fins[0].split(':').map(Number);
+      const espera = new Date(`${hoje}T00:00:00`).setHours(h, m, 5, 0) - Date.now();
+      temporizador = setTimeout(() => { if (view.querySelector('.data-hoje')) recarregar(); }, Math.max(espera, 1000));
+    }
     const visitas = [...ag.data, ...semNota];
     Agenda.ligarVeiculo(view, ag.data, recarregar);
     Agenda.ligarNotas(view, visitas, recarregar);
