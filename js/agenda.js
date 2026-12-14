@@ -43,6 +43,7 @@ const Agenda = (() => {
             ${!compacto && !veic && !a.cancelado ? '<span class="chip"><i class="bi bi-car-front"></i> Sem veículo</span>' : ''}
             ${!compacto && veic && a.veiculo_solicitado && !a.cancelado ? '<span class="chip chip-ok"><i class="bi bi-check2"></i> Veículo solicitado</span>' : ''}
           </div>
+          ${a.observacoes ? `<div class="item-obs">${Utils.linkificar(a.observacoes)}</div>` : ''}
         </div>
         <button type="button" class="btn-nota ${temNota ? 'tem-nota' : ''}" data-acao="nota" title="Nota desta visita" aria-label="Nota desta visita"><i class="bi ${temNota ? 'bi-journal-check' : 'bi-journal-text'}"></i></button>
         ${a.cancelado ? '' : '<button type="button" class="btn-nota" data-acao="roteiro" title="Roteiro/checklist desta visita" aria-label="Roteiro desta visita"><i class="bi bi-list-check"></i></button>'}
@@ -162,7 +163,8 @@ const Agenda = (() => {
           <input id="fa-tipo" name="tipo" class="form-control mb-3" list="tipos-ag" value="${Utils.esc(a?.tipo ?? 'Circuito de Gestão')}">
           <datalist id="tipos-ag">${TIPOS.map(t => `<option value="${t}">`).join('')}</datalist>
           <label class="form-label" for="fa-obs">Observações</label>
-          <textarea id="fa-obs" name="observacoes" class="form-control" rows="2">${Utils.esc(a?.observacoes)}</textarea>
+          <textarea id="fa-obs" name="observacoes" class="form-control" rows="2" placeholder="Cole links aqui (ex.: https://…)">${Utils.esc(a?.observacoes)}</textarea>
+          <div class="form-text" id="fa-obs-links" hidden></div>
           <div class="form-check mt-3">
             <input id="fa-precisa" name="precisa_veiculo" type="checkbox" class="form-check-input" ${!a || precisaVeiculo(a) ? 'checked' : ''}>
             <label class="form-check-label" for="fa-precisa">Precisa de veículo</label>
@@ -208,6 +210,17 @@ const Agenda = (() => {
         aoMudar();
       }
     });
+    const obs = el.querySelector('#fa-obs');
+    const obsLinks = el.querySelector('#fa-obs-links');
+    const atualizarLinks = () => {
+      const urls = [...new Set(Utils.links(obs.value))];
+      obsLinks.hidden = !urls.length;
+      obsLinks.innerHTML = urls.length
+        ? `<i class="bi bi-link-45deg"></i> ${urls.map(u => `<a href="${Utils.esc(u)}" target="_blank" rel="noopener noreferrer" class="link-obs">${Utils.esc(u.replace(/^https?:\/\//i, ''))}</a>`).join(' · ')}`
+        : '';
+    };
+    obs.addEventListener('input', atualizarLinks);
+    atualizarLinks();
     const chkPrecisa = el.querySelector('#fa-precisa');
     const grupoVeic = el.querySelector('#fa-veic-grupo');
     const atualizarVeic = () => { grupoVeic.hidden = !chkPrecisa.checked; };
@@ -275,8 +288,8 @@ const Agenda = (() => {
       });
       const corpo = li.querySelector('[data-acao="editar"]');
       const abrirEdicao = () => formulario(a, recarregar);
-      corpo.addEventListener('click', abrirEdicao);
-      corpo.addEventListener('keydown', e => { if (e.key === 'Enter') abrirEdicao(); });
+      corpo.addEventListener('click', e => { if (e.target.closest('a')) return; abrirEdicao(); });
+      corpo.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.target.closest('a')) abrirEdicao(); });
     });
 
     const btnSel = view.querySelector('#sel-pendentes');

@@ -5,6 +5,29 @@ const Utils = (() => {
   const MESES_CURTOS = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
 
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  // Texto com links clicáveis: escapa o texto e transforma http(s)://… e www.… em <a>
+  const URL_RE = /(?:https?:\/\/|www\.)[^\s<>"']+/gi;
+  const separarLinks = texto => {
+    const partes = [];
+    let ultimo = 0;
+    String(texto ?? '').replace(URL_RE, (m, pos, todo) => {
+      let url = m;
+      // pontuação colada no fim do link não faz parte dele
+      while (/[.,;:!?)\]}]$/.test(url) && !(url.endsWith(')') && url.includes('('))) url = url.slice(0, -1);
+      if (pos > ultimo) partes.push({ texto: todo.slice(ultimo, pos) });
+      partes.push({ texto: url, url: /^www\./i.test(url) ? `https://${url}` : url });
+      ultimo = pos + url.length;
+      return m;
+    });
+    const todo = String(texto ?? '');
+    if (ultimo < todo.length) partes.push({ texto: todo.slice(ultimo) });
+    return partes;
+  };
+  const linkificar = texto => separarLinks(texto).map(p => p.url
+    ? `<a href="${esc(p.url)}" target="_blank" rel="noopener noreferrer" class="link-obs">${esc(p.texto)}</a>`
+    : esc(p.texto)).join('');
+  const links = texto => separarLinks(texto).filter(p => p.url).map(p => p.url);
+
   const pad = n => String(n).padStart(2, '0');
   const paraISO = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
   const hojeISO = () => paraISO(new Date());
@@ -107,7 +130,7 @@ const Utils = (() => {
 
   return {
     arrastar, arrastarNaJanela, receberArquivo,
-    DIAS_CURTOS, MESES_CURTOS, esc, hojeISO, paraISO, paraData, fmtData, fmtHora, horaInput,
+    DIAS_CURTOS, MESES_CURTOS, esc, linkificar, links, hojeISO, paraISO, paraData, fmtData, fmtHora, horaInput,
     escolaCurta, dataRelativa, dataLonga, toast, erro, vazio, copiar
   };
 })();
