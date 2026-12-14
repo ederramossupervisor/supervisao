@@ -101,7 +101,8 @@ summary.secao { cursor: pointer; }
 }
 .item-corpo { flex: 1; min-width: 0; cursor: pointer; }
 .item-obs { font-size: .88rem; color: var(--ink-2); margin-top: 4px; white-space: pre-line; overflow-wrap: anywhere; }
-.link-obs { color: var(--accent); text-decoration: underline; overflow-wrap: anywhere; }
+.chip-link { text-decoration: none; color: var(--accent); cursor: pointer; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: inline-flex; align-items: center; gap: 3px; vertical-align: middle; }
+.chip-link:hover { text-decoration: underline; }
 .item-titulo { font-weight: 700; overflow-wrap: anywhere; }
 .item-meta { display: flex; flex-wrap: wrap; gap: 4px 14px; align-items: center; font-size: .88rem; color: var(--ink-2); margin-top: 2px; }
 .item-feita .item-titulo { text-decoration: line-through; color: var(--ink-2); font-weight: 400; }

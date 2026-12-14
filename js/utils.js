@@ -23,9 +23,13 @@ const Utils = (() => {
     if (ultimo < todo.length) partes.push({ texto: todo.slice(ultimo) });
     return partes;
   };
-  const linkificar = texto => separarLinks(texto).map(p => p.url
-    ? `<a href="${esc(p.url)}" target="_blank" rel="noopener noreferrer" class="link-obs">${esc(p.texto)}</a>`
-    : esc(p.texto)).join('');
+  // Rótulo curto do link: só o domínio (sem https:// nem www.)
+  const rotuloLink = url => {
+    try { return new URL(url).hostname.replace(/^www\./i, ''); } catch (_) { return url; }
+  };
+  const badgeLink = url =>
+    `<a href="${esc(url)}" target="_blank" rel="noopener noreferrer" class="chip chip-link" title="${esc(url)}"><i class="bi bi-link-45deg"></i>${esc(rotuloLink(url))}</a>`;
+  const linkificar = texto => separarLinks(texto).map(p => p.url ? badgeLink(p.url) : esc(p.texto)).join('');
   const links = texto => separarLinks(texto).filter(p => p.url).map(p => p.url);
 
   const pad = n => String(n).padStart(2, '0');
@@ -130,7 +134,7 @@ const Utils = (() => {
 
   return {
     arrastar, arrastarNaJanela, receberArquivo,
-    DIAS_CURTOS, MESES_CURTOS, esc, linkificar, links, hojeISO, paraISO, paraData, fmtData, fmtHora, horaInput,
+    DIAS_CURTOS, MESES_CURTOS, esc, linkificar, badgeLink, links, hojeISO, paraISO, paraData, fmtData, fmtHora, horaInput,
     escolaCurta, dataRelativa, dataLonga, toast, erro, vazio, copiar
   };
 })();

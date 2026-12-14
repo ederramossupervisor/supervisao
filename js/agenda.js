@@ -216,7 +216,7 @@ const Agenda = (() => {
       const urls = [...new Set(Utils.links(obs.value))];
       obsLinks.hidden = !urls.length;
       obsLinks.innerHTML = urls.length
-        ? `<i class="bi bi-link-45deg"></i> ${urls.map(u => `<a href="${Utils.esc(u)}" target="_blank" rel="noopener noreferrer" class="link-obs">${Utils.esc(u.replace(/^https?:\/\//i, ''))}</a>`).join(' · ')}`
+        ? urls.map(Utils.badgeLink).join(' ')
         : '';
     };
     obs.addEventListener('input', atualizarLinks);
