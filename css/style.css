@@ -291,3 +291,51 @@ mark { background: #FFE9A6; color: inherit; padding: 0 1px; border-radius: 2px; 
 .rep-dia span { display: inline-block; min-width: 2.6rem; text-align: center; padding: 3px 8px; border: 1px solid #D5D9E2; border-radius: 999px; background: #fff; cursor: pointer; font-size: .85rem; }
 .rep-dia input:checked + span { background: var(--accent); border-color: var(--accent); color: #fff; }
 .rep-dia input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* Agenda: visões Dia / Semana / Mês */
+.cal-barra { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 12px; }
+.cal-titulo { font-size: 1.1rem; font-weight: 700; margin: 0; }
+.cal-ev { display: flex; align-items: baseline; gap: 6px; width: 100%; text-align: left; border: 0; border-left: 3px solid var(--accent); background: var(--accent-soft); color: var(--ink); border-radius: 4px; padding: 3px 6px; font-size: .82rem; line-height: 1.25; cursor: pointer; min-width: 0; flex-wrap: wrap; }
+.cal-ev:hover { background: #D6DEF8; }
+.cal-ev-hora { font-weight: 700; white-space: nowrap; color: var(--accent-dark); }
+.cal-ev-titulo { overflow-wrap: anywhere; min-width: 0; }
+.cal-ev-fin { flex-basis: 100%; color: var(--ink-2); font-size: .76rem; overflow-wrap: anywhere; }
+.cal-ev-pessoal { border-left-color: var(--ok); background: var(--ok-soft); }
+.cal-ev-pessoal .cal-ev-hora { color: var(--ok); }
+.cal-ev-cancelado { border-left-color: #C0262D; background: #FBE4E4; text-decoration: line-through; color: var(--ink-2); }
+.cal-ev-cancelado .cal-ev-hora { color: #C0262D; }
+
+.cal-semana { display: grid; grid-template-columns: 1fr; gap: 8px; }
+.cal-dia { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 8px; min-width: 0; }
+.cal-dia header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
+.cal-dia-num { background: none; border: 0; padding: 0; color: var(--ink); font-size: .95rem; }
+.cal-dia-num span { text-transform: uppercase; font-size: .75rem; color: var(--ink-2); }
+.cal-dia-num strong { font-size: 1.1rem; }
+.cal-dia-num:hover strong { text-decoration: underline; }
+.cal-evs { display: flex; flex-direction: column; gap: 4px; }
+.cal-vazio { color: var(--line); }
+.cal-hoje { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+.cal-hoje .cal-dia-num strong, .cal-hoje .cal-cel-num { color: var(--accent); }
+@media (min-width: 992px) { .cal-semana { grid-template-columns: repeat(7, minmax(0, 1fr)); } .cal-vazio { display: none; } .cal-dia { min-height: 220px; } }
+
+.cal-mes { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 1px; background: var(--line); border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+.cal-mes-cab { background: #EEF0F4; text-align: center; font-size: .75rem; text-transform: uppercase; color: var(--ink-2); padding: 4px 0; }
+.cal-cel { background: var(--surface); min-height: 96px; padding: 4px; cursor: pointer; min-width: 0; }
+.cal-cel:hover { background: #FAFBFF; }
+.cal-cel:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.cal-cel-num { display: block; font-size: .82rem; font-weight: 700; margin-bottom: 2px; }
+.cal-fora { background: #F6F7FA; }
+.cal-fora .cal-cel-num { color: var(--ink-2); font-weight: 400; }
+.cal-cel-evs { display: flex; flex-direction: column; gap: 2px; }
+.cal-cel .cal-ev { padding: 1px 4px; font-size: .72rem; flex-wrap: nowrap; }
+.cal-cel .cal-ev-titulo { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cal-mais-n { font-size: .72rem; color: var(--ink-2); padding-left: 4px; }
+.cal-hoje.cal-cel { box-shadow: inset 0 0 0 2px var(--accent); }
+@media (max-width: 575.98px) {
+  .cal-cel { min-height: 56px; }
+  .cal-cel-evs { flex-direction: row; flex-wrap: wrap; gap: 3px; }
+  .cal-cel .cal-ev { width: 8px; height: 8px; padding: 0; border: 0; border-radius: 50%; background: var(--accent); font-size: 0; }
+  .cal-cel .cal-ev-pessoal { background: var(--ok); }
+  .cal-cel .cal-ev-cancelado { background: #C0262D; }
+  .cal-cel .cal-ev * { display: none; }
+}

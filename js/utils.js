@@ -134,7 +134,7 @@ const Utils = (() => {
 
   return {
     arrastar, arrastarNaJanela, receberArquivo,
-    DIAS_CURTOS, MESES_CURTOS, esc, linkificar, badgeLink, links, hojeISO, paraISO, paraData, fmtData, fmtHora, horaInput,
+    DIAS_CURTOS, MESES_CURTOS, MESES, DIAS, esc, linkificar, badgeLink, links, hojeISO, paraISO, paraData, fmtData, fmtHora, horaInput,
     escolaCurta, dataRelativa, dataLonga, toast, erro, vazio, copiar
   };
 })();

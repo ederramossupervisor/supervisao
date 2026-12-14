@@ -1,5 +1,8 @@
 const Agenda = (() => {
   let aba = 'proximas';
+  let modo = (() => { try { return localStorage.getItem('agenda-modo') || 'lista'; } catch (_) { return 'lista'; } })();
+  let ref = Utils.hojeISO(); // data de referência das visões Dia/Semana/Mês
+  const MODOS = [['lista', 'Lista'], ['dia', 'Dia'], ['semana', 'Semana'], ['mes', 'Mês']];
   let lista = [];
   const selecionados = new Set();
   const TIPOS = ['Circuito de Gestão', 'Reunião', 'Formação', 'Outro'];
@@ -134,7 +137,7 @@ const Agenda = (() => {
     });
   };
 
-  const formulario = (a, aoMudar) => {
+  const formulario = (a, aoMudar, preset = {}) => {
     const novo = !a;
     const el = Modal.abrir({
       titulo: novo ? 'Novo agendamento' : 'Editar agendamento',
@@ -145,7 +148,7 @@ const Agenda = (() => {
           <div class="row g-3 mb-3">
             <div class="col-12 col-sm-4">
               <label class="form-label" for="fa-data">Data</label>
-              <input id="fa-data" name="data" type="date" class="form-control" required value="${a?.data ?? ''}">
+              <input id="fa-data" name="data" type="date" class="form-control" required value="${a?.data ?? preset.data ?? ''}">
             </div>
             <div class="col-6 col-sm-4">
               <label class="form-label" for="fa-ini">Início</label>
@@ -267,7 +270,174 @@ const Agenda = (() => {
     setTimeout(() => el.querySelector('#fa-escola')?.focus(), 300);
   };
 
-  const render = async view => {
+  // ---------------------------------------------------------------- visões Dia / Semana / Mês
+  const somarDias = (iso, n) => { const d = Utils.paraData(iso); d.setDate(d.getDate() + n); return Utils.paraISO(d); };
+  const inicioSemana = iso => somarDias(iso, -Utils.paraData(iso).getDay()); // semana de domingo a sábado
+  const primeiroDoMes = iso => `${iso.slice(0, 8)}01`;
+  const cap = t => t.charAt(0).toUpperCase() + t.slice(1);
+
+  const barraModos = () => `
+    <div class="abas abas-modo" role="tablist" aria-label="Modo de visualização">
+      ${MODOS.map(([m, r]) => `<button role="tab" class="${m === modo ? 'ativa' : ''}" data-modo="${m}" aria-selected="${m === modo}">${r}</button>`).join('')}
+    </div>`;
+
+  const ligarModos = view => {
+    view.querySelectorAll('[data-modo]').forEach(b => {
+      b.onclick = () => {
+        modo = b.dataset.modo;
+        try { localStorage.setItem('agenda-modo', modo); } catch (_) { /* sem armazenamento */ }
+        if (modo === 'lista') ref = Utils.hojeISO();
+        render(view);
+      };
+    });
+  };
+
+  // período exibido: { de, ate, titulo, passo }
+  const periodo = () => {
+    const d = Utils.paraData(ref);
+    if (modo === 'dia') return { de: ref, ate: ref, titulo: cap(Utils.dataLonga(d)) };
+    if (modo === 'semana') {
+      const de = inicioSemana(ref), ate = somarDias(de, 6);
+      const a = Utils.paraData(de), b = Utils.paraData(ate);
+      const mes = x => Utils.MESES_CURTOS[x.getMonth()];
+      return { de, ate, titulo: `${a.getDate()} ${mes(a)} – ${b.getDate()} ${mes(b)} ${b.getFullYear()}` };
+    }
+    const primeiro = primeiroDoMes(ref);
+    const ultimo = Utils.paraISO(new Date(d.getFullYear(), d.getMonth() + 1, 0));
+    const de = inicioSemana(primeiro);
+    const fimGrade = somarDias(inicioSemana(ultimo), 6);
+    return { de, ate: fimGrade, titulo: cap(`${Utils.MESES[d.getMonth()]} de ${d.getFullYear()}`) };
+  };
+
+  const navegar = sentido => {
+    if (modo === 'dia') ref = somarDias(ref, sentido);
+    else if (modo === 'semana') ref = somarDias(ref, 7 * sentido);
+    else { const d = Utils.paraData(primeiroDoMes(ref)); d.setMonth(d.getMonth() + sentido); ref = Utils.paraISO(d); }
+  };
+
+  const porDia = itens => {
+    const m = new Map();
+    itens.forEach(a => { if (!m.has(a.data)) m.set(a.data, []); m.get(a.data).push(a); });
+    return m;
+  };
+
+  const eventoHtml = (a, { curto = false } = {}) => `
+    <button type="button" class="cal-ev ${a.cancelado ? 'cal-ev-cancelado' : ''} ${a.escola_id ? '' : 'cal-ev-pessoal'}" data-id="${a.id}"
+      title="${Utils.esc(`${Utils.fmtHora(a.hora_inicio)} às ${Utils.fmtHora(a.hora_fim)} · ${titulo(a)} · ${a.finalidade ?? ''}`)}">
+      <span class="cal-ev-hora">${Utils.fmtHora(a.hora_inicio)}</span><span class="cal-ev-titulo">${Utils.esc(titulo(a))}</span>
+      ${curto ? '' : `<span class="cal-ev-fin">${Utils.esc(a.finalidade)}</span>`}
+    </button>`;
+
+  // Liga o que é comum às visões de calendário: editar evento, ir para o dia, novo agendamento
+  const ligarCalendario = (view, itens, recarregar) => {
+    view.querySelectorAll('.cal-ev').forEach(b => {
+      b.onclick = e => { e.stopPropagation(); const a = itens.find(x => x.id === b.dataset.id); if (a) formulario(a, recarregar); };
+    });
+    view.querySelectorAll('[data-dia]').forEach(b => {
+      b.onclick = () => { ref = b.dataset.dia; modo = 'dia'; try { localStorage.setItem('agenda-modo', modo); } catch (_) { /* ok */ } render(view); };
+    });
+    view.querySelectorAll('[data-novo-em]').forEach(b => {
+      b.onclick = e => { e.stopPropagation(); formulario(null, recarregar, { data: b.dataset.novoEm }); };
+    });
+  };
+
+  const renderCalendario = async view => {
+    const { de, ate, titulo: tituloPeriodo } = periodo();
+    const { data: itens, error } = await Db.client.from('agendamentos').select('*, escolas(nome)')
+      .gte('data', de).lte('data', ate).order('data').order('hora_inicio');
+    if (error) throw error;
+    lista = itens;
+    const hoje = Utils.hojeISO();
+    const grupos = porDia(itens);
+    const recarregar = () => render(view);
+
+    let corpo;
+    if (modo === 'dia') {
+      const notasSet = await comNota(itens.filter(a => a.data <= hoje && !a.cancelado).map(a => a.id)).catch(() => null);
+      const temNota = a => (notasSet && a.data <= hoje && !a.cancelado ? notasSet.has(a.id) : undefined);
+      corpo = itens.length
+        ? `<ul class="lista">${itens.map(a => itemHtml(a, { temNota: temNota(a) })).join('')}</ul>`
+        : Utils.vazio('Nada agendado neste dia.', 'Use “Novo agendamento” para marcar uma visita.');
+    } else if (modo === 'semana') {
+      const dias = Array.from({ length: 7 }, (_, i) => somarDias(de, i));
+      corpo = `<div class="cal-semana">${dias.map(dia => {
+        const d = Utils.paraData(dia);
+        const evs = grupos.get(dia) ?? [];
+        return `
+          <section class="cal-dia ${dia === hoje ? 'cal-hoje' : ''}" aria-label="${Utils.fmtData(dia)}">
+            <header>
+              <button type="button" class="cal-dia-num" data-dia="${dia}" title="Abrir o dia"><span>${Utils.DIAS_CURTOS[d.getDay()]}</span> <strong>${d.getDate()}</strong></button>
+              <button type="button" class="btn-discreto cal-mais" data-novo-em="${dia}" title="Novo agendamento neste dia" aria-label="Novo agendamento em ${Utils.fmtData(dia)}"><i class="bi bi-plus-lg"></i></button>
+            </header>
+            <div class="cal-evs">${evs.length ? evs.map(a => eventoHtml(a)).join('') : '<span class="cal-vazio">—</span>'}</div>
+          </section>`;
+      }).join('')}</div>`;
+    } else {
+      const mesRef = Utils.paraData(ref).getMonth();
+      const semanas = [];
+      for (let ini = de; ini <= ate; ini = somarDias(ini, 7)) semanas.push(Array.from({ length: 7 }, (_, i) => somarDias(ini, i)));
+      corpo = `
+        <div class="cal-mes" role="grid">
+          ${Utils.DIAS_CURTOS.map(d => `<div class="cal-mes-cab" role="columnheader">${d}</div>`).join('')}
+          ${semanas.flat().map(dia => {
+            const d = Utils.paraData(dia);
+            const evs = grupos.get(dia) ?? [];
+            const MAX = 3;
+            return `
+              <div class="cal-cel ${d.getMonth() !== mesRef ? 'cal-fora' : ''} ${dia === hoje ? 'cal-hoje' : ''}" role="gridcell" data-dia="${dia}" tabindex="0" aria-label="${Utils.fmtData(dia)}, ${evs.length} agendamento(s)">
+                <span class="cal-cel-num">${d.getDate()}</span>
+                <div class="cal-cel-evs">
+                  ${evs.slice(0, MAX).map(a => eventoHtml(a, { curto: true })).join('')}
+                  ${evs.length > MAX ? `<span class="cal-mais-n">+${evs.length - MAX}</span>` : ''}
+                </div>
+              </div>`;
+          }).join('')}
+        </div>`;
+    }
+
+    view.innerHTML = `
+      <div class="cabecalho">
+        <h1>Agenda</h1>
+        <button class="btn btn-primary" id="novo-ag"><i class="bi bi-plus-lg"></i> Novo agendamento</button>
+      </div>
+      ${barraModos()}
+      <div class="cal-barra">
+        <div class="btn-group">
+          <button type="button" class="btn btn-light btn-sm" id="cal-ant" aria-label="Período anterior"><i class="bi bi-chevron-left"></i></button>
+          <button type="button" class="btn btn-light btn-sm" id="cal-hoje">Hoje</button>
+          <button type="button" class="btn btn-light btn-sm" id="cal-prox" aria-label="Próximo período"><i class="bi bi-chevron-right"></i></button>
+        </div>
+        <h2 class="cal-titulo" aria-live="polite">${Utils.esc(tituloPeriodo)}</h2>
+      </div>
+      ${corpo}`;
+
+    view.querySelector('#novo-ag').onclick = () => formulario(null, recarregar, { data: ref });
+    ligarModos(view);
+    view.querySelector('#cal-ant').onclick = () => { navegar(-1); recarregar(); };
+    view.querySelector('#cal-prox').onclick = () => { navegar(1); recarregar(); };
+    view.querySelector('#cal-hoje').onclick = () => { ref = hoje; recarregar(); };
+
+    if (modo === 'dia') {
+      ligarVeiculo(view, itens, recarregar);
+      ligarNotas(view, itens, recarregar);
+      ligarTarefas(view, itens);
+      Roteiro.ligarVisitas(view, itens);
+      view.querySelectorAll('.item').forEach(li => {
+        const a = itens.find(x => x.id === li.dataset.id);
+        const corpoItem = li.querySelector('[data-acao="editar"]');
+        const abrir = () => formulario(a, recarregar);
+        corpoItem.addEventListener('click', e => { if (e.target.closest('a')) return; abrir(); });
+        corpoItem.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.target.closest('a')) abrir(); });
+      });
+    } else {
+      ligarCalendario(view, itens, recarregar);
+      view.querySelectorAll('.cal-cel').forEach(c => c.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target === c) c.click(); }));
+    }
+  };
+
+  const render = async view => (modo === 'lista' ? renderLista(view) : renderCalendario(view));
+
+  const renderLista = async view => {
     lista = await carregar();
     const proximas = aba === 'proximas';
     const idsAtuais = new Set(lista.map(a => a.id));
@@ -283,6 +453,7 @@ const Agenda = (() => {
         <h1>Agenda</h1>
         <button class="btn btn-primary" id="novo-ag"><i class="bi bi-plus-lg"></i> Novo agendamento</button>
       </div>
+      ${barraModos()}
       <div class="abas" role="tablist">
         <button role="tab" class="${proximas ? 'ativa' : ''}" data-aba="proximas" aria-selected="${proximas}">Próximas</button>
         <button role="tab" class="${!proximas ? 'ativa' : ''}" data-aba="anteriores" aria-selected="${!proximas}">Anteriores</button>
@@ -307,7 +478,8 @@ const Agenda = (() => {
     };
 
     view.querySelector('#novo-ag').onclick = () => formulario(null, recarregar);
-    view.querySelectorAll('.abas button').forEach(b => {
+    ligarModos(view);
+    view.querySelectorAll('.abas:not(.abas-modo) button').forEach(b => {
       b.onclick = () => { aba = b.dataset.aba; selecionados.clear(); recarregar(); };
     });
 
