@@ -33,6 +33,9 @@ const fmtHora = (t) => {
   return m === "00" ? `${Number(h)}h` : `${Number(h)}h${m}`;
 };
 const escolaCurta = (n) => String(n ?? "").replace(/^(EEEFM|EEEM|CEEFMTI|EE)\s+/i, "");
+// compromisso sem escola (agenda pessoal): usa a finalidade no lugar do nome da escola
+const localDe = (v) => (v.escolas?.nome ? escolaCurta(v.escolas.nome) : (v.finalidade || "Compromisso"));
+const rotuloVisita = (v) => (v.escolas?.nome ? `${escolaCurta(v.escolas.nome)} (${v.finalidade})` : (v.finalidade || "Compromisso"));
 const plural = (n, um, varios) => `${n} ${n === 1 ? um : varios}`;
 const DIAS_PT = ["dom", "seg", "ter", "qua", "qui", "sex", "sáb"];
 const ehSegunda = (d) => new Intl.DateTimeFormat("en-US", { timeZone: TZ, weekday: "long" }).format(d) === "Monday";
@@ -90,7 +93,7 @@ async function montarDiario(cfg, hoje, uid) {
     const { data: visitas } = await db.from("agendamentos").select("*, escolas(nome)").eq("user_id", uid)
       .eq("data", hoje).eq("cancelado", false).order("hora_inicio");
     for (const v of visitas ?? []) {
-      linhas.push(`Hoje: ${fmtHora(v.hora_inicio)} às ${fmtHora(v.hora_fim)}, ${escolaCurta(v.escolas?.nome)} (${v.finalidade})`);
+      linhas.push(`Hoje: ${fmtHora(v.hora_inicio)} às ${fmtHora(v.hora_fim)}, ${rotuloVisita(v)}`);
     }
     const { data: tarefasHoje } = await db.from("tarefas").select("titulo").eq("user_id", uid)
       .eq("status", "pendente").eq("prazo", hoje).order("created_at");
@@ -112,12 +115,12 @@ async function montarDiario(cfg, hoje, uid) {
   }
 
   if (cfg.veiculo_ativo) {
-    const { data: semVeiculo } = await db.from("agendamentos").select("data, hora_inicio, escolas(nome)").eq("user_id", uid)
+    const { data: semVeiculo } = await db.from("agendamentos").select("data, hora_inicio, finalidade, escolas(nome)").eq("user_id", uid)
       .eq("precisa_veiculo", true).eq("veiculo_solicitado", false).eq("cancelado", false).gte("data", hoje).lte("data", somarDias(hoje, cfg.veiculo_dias))
       .order("data").order("hora_inicio");
     if (semVeiculo?.length) {
       const lista = semVeiculo.slice(0, 4)
-        .map((v) => `${escolaCurta(v.escolas?.nome)} (${fmtDM(v.data)} ${fmtHora(v.hora_inicio)})`).join("; ");
+        .map((v) => `${localDe(v)} (${fmtDM(v.data)} ${fmtHora(v.hora_inicio)})`).join("; ");
       linhas.push(`Veículo não solicitado: ${lista}${semVeiculo.length > 4 ? "…" : ""}`);
     }
   }
@@ -133,13 +136,13 @@ async function montarFimDia(cfg, hoje, agoraHM, uid) {
       .eq("data", somarDias(hoje, 1)).eq("cancelado", false).order("hora_inicio");
     for (const v of visitas ?? []) {
       const veiculo = v.precisa_veiculo !== false && !v.veiculo_solicitado ? " (veículo não solicitado)" : "";
-      linhas.push(`Amanhã: ${fmtHora(v.hora_inicio)} às ${fmtHora(v.hora_fim)}, ${escolaCurta(v.escolas?.nome)} (${v.finalidade})${veiculo}`);
+      linhas.push(`Amanhã: ${fmtHora(v.hora_inicio)} às ${fmtHora(v.hora_fim)}, ${rotuloVisita(v)}${veiculo}`);
     }
   }
 
   if (cfg.semnota_ativo) {
     // ontem e hoje; as de hoje só depois do horário de término
-    const { data: recentes } = await db.from("agendamentos").select("id, data, hora_fim, escolas(nome)").eq("user_id", uid)
+    const { data: recentes } = await db.from("agendamentos").select("id, data, hora_fim, finalidade, escolas(nome)").eq("user_id", uid)
       .eq("cancelado", false).gte("data", somarDias(hoje, -1)).lte("data", hoje)
       .order("data").order("hora_inicio");
     const encerradas = (recentes ?? []).filter((v) => v.data < hoje || v.hora_fim.slice(0, 5) <= agoraHM);
@@ -149,7 +152,7 @@ async function montarFimDia(cfg, hoje, agoraHM, uid) {
       const comNota = new Set((notas ?? []).map((n) => n.agendamento_id));
       const sem = encerradas.filter((v) => !comNota.has(v.id));
       if (sem.length) {
-        const lista = sem.slice(0, 4).map((v) => `${escolaCurta(v.escolas?.nome)} (${fmtDM(v.data)})`).join("; ");
+        const lista = sem.slice(0, 4).map((v) => `${localDe(v)} (${fmtDM(v.data)})`).join("; ");
         linhas.push(`${plural(sem.length, "visita sem nota", "visitas sem nota")}: ${lista}${sem.length > 4 ? "…" : ""}`);
       }
     }
@@ -168,7 +171,7 @@ async function montarSemana(hoje, uid) {
   for (const v of visitas.slice(0, 7)) {
     const [y, m, d] = v.data.split("-").map(Number);
     const dia = DIAS_PT[new Date(Date.UTC(y, m - 1, d)).getUTCDay()];
-    linhas.push(`${dia} ${fmtDM(v.data)}: ${fmtHora(v.hora_inicio)} ${escolaCurta(v.escolas?.nome)} (${v.finalidade})`);
+    linhas.push(`${dia} ${fmtDM(v.data)}: ${fmtHora(v.hora_inicio)} ${rotuloVisita(v)}`);
   }
   if (visitas.length > 7) linhas.push(`+ ${visitas.length - 7} visita(s) na semana`);
 
