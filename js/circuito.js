@@ -87,15 +87,17 @@ const Circuito = (() => {
 
   const ajustes = (el, etapas, escolas, view) => {
     const ano = Math.max(...etapas.map(e => e.ano));
+    const adm = Conta.ehAdmin();
+    const bloq = adm ? '' : 'disabled';
     el.innerHTML = `
       <h2 class="secao">Escolas</h2>
       ${escolas.map(s => `<p><strong>${Utils.esc(Utils.escolaCurta(s.nome))}</strong><br>${[['tempo_integral', 'Tempo integral'], ['prioritaria', 'Prioritária']]
         .map(([c, r]) => `<label class="me-3"><input type="checkbox" class="form-check-input" data-escola="${s.id}" data-campo="${c}" ${s[c] ? 'checked' : ''}> ${r}</label>`).join('')}</p>`).join('')}
       <h2 class="secao">Datas das etapas</h2>
       ${etapas.map(e => `<div class="mb-2" data-etapa="${e.id}"><strong>${e.ano} · ${Utils.esc(e.nome)}</strong>
-        <div class="d-flex gap-2"><input type="date" class="form-control" name="inicio" aria-label="Início" value="${e.inicio}">
-        <input type="date" class="form-control" name="fim" aria-label="Fim" value="${e.fim}"></div></div>`).join('')}
-      <button class="btn btn-light" id="c-novo">Criar ${ano + 1} a partir de ${ano}</button>`;
+        <div class="d-flex gap-2"><input type="date" class="form-control" name="inicio" aria-label="Início" value="${e.inicio}" ${bloq}>
+        <input type="date" class="form-control" name="fim" aria-label="Fim" value="${e.fim}" ${bloq}></div></div>`).join('')}
+      ${adm ? `<button class="btn btn-light" id="c-novo">Criar ${ano + 1} a partir de ${ano}</button>` : '<p class="small text-secondary">As datas das etapas são definidas pela administração.</p>'}`;
 
     el.onchange = async ev => {
       const t = ev.target;
@@ -111,7 +113,7 @@ const Circuito = (() => {
       } catch (e) { Utils.erro(e); }
     };
 
-    el.querySelector('#c-novo').onclick = async ev => {
+    if (adm) el.querySelector('#c-novo').onclick = async ev => {
       ev.target.disabled = true;
       const mais1 = d => `${ano + 1}${d.slice(4)}`.replace('-02-29', '-02-28');
       try {

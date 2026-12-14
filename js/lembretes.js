@@ -85,7 +85,7 @@ const Lembretes = (() => {
 
   const render = async view => {
     const [cfgR, lemR, est] = await Promise.all([
-      Db.client.from('config_notificacoes').select('*').eq('id', 1).single(),
+      Db.client.from('config_notificacoes').select('*').single(),
       Db.client.from('lembretes').select('*').order('data_hora', { ascending: true }),
       Notificacoes.estado()
     ]);
@@ -197,7 +197,7 @@ const Lembretes = (() => {
         semana_ativo: view.querySelector('#c-semana').checked,
         semana_hora: Number(view.querySelector('#c-semana-hora').value)
       };
-      const { error } = await Db.client.from('config_notificacoes').update(dados).eq('id', 1);
+      const { error } = await Db.client.from('config_notificacoes').update(dados).not('user_id', 'is', null);
       if (error) Utils.erro(error); else Utils.toast('Preferências salvas.');
     };
     ['#c-resumo', '#c-hora', '#c-veiculo', '#c-veiculo-dias', '#c-prazos', '#c-prazos-dias', '#c-lembretes', '#c-vespera', '#c-semnota', '#c-fimdia-hora', '#c-semana', '#c-semana-hora']

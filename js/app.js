@@ -7,6 +7,7 @@ const App = (() => {
     biblioteca: { rotulo: 'Biblioteca', icone: 'bi-folder2-open', modulo: Biblioteca },
     pareceres: { rotulo: 'Pareceres', icone: 'bi-file-earmark-text', modulo: Pareceres },
     circuito: { rotulo: 'Circuito', icone: 'bi-flag', modulo: Circuito, nav: false },
+    conta: { rotulo: 'Conta', icone: 'bi-person-circle', modulo: Conta, nav: false },
     roteiro: { rotulo: 'Roteiro', icone: 'bi-list-check', modulo: Roteiro, nav: false },
     lembretes: { rotulo: 'Lembretes', icone: 'bi-bell', modulo: Lembretes, nav: false },
     busca: { rotulo: 'Buscar', icone: 'bi-search', modulo: Busca, nav: false }
@@ -75,11 +76,14 @@ const App = (() => {
   const mostrar = app => {
     document.getElementById('app-view').hidden = !app;
     document.getElementById('login-view').hidden = app;
+    document.getElementById('onboarding-view').hidden = true;
   };
 
   const aplicarSessao = async s => {
     if (s && !logado) {
       logado = true;
+      // convidado: define a senha e escolhe as escolas antes de entrar
+      try { await Conta.garantir(); } catch (e) { Utils.erro(e); }
       mostrar(true);
       desenharNav();
       try { await carregarEscolas(); } catch (e) { Utils.erro(e); }
@@ -88,6 +92,8 @@ const App = (() => {
       Notificacoes.sincronizar().catch(console.error);
     } else if (!s) {
       logado = false;
+      Conta.limpar();
+      try { localStorage.removeItem('escolas-lista'); } catch (_) {}   // a lista é de cada supervisor
       mostrar(false);
     }
   };
@@ -127,7 +133,7 @@ const App = (() => {
     Auth.aoMudar(s => setTimeout(() => aplicarSessao(s), 0));
   };
 
-  return { iniciar, opcoesEscolas, nomeEscola, recarregar: render };
+  return { iniciar, opcoesEscolas, nomeEscola, recarregar: render, recarregarEscolas: carregarEscolas };
 })();
 
 document.addEventListener('DOMContentLoaded', App.iniciar);

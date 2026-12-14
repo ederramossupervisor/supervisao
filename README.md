@@ -20,3 +20,11 @@ Fase 1: tarefas, agenda (com e-mail de agendamento de veículo) e notas.
 
 ## Atualizações
 Ao alterar arquivos do app, aumente `VERSAO` em `sw.js` para forçar a atualização do cache.
+
+## Vários supervisores (convites)
+
+- Cada supervisor vê só os próprios dados (agenda, tarefas, notas, roteiros, pareceres, e-docs, lembretes e notificações) e as escolas que escolheu. Cronograma do Circuito, legislações, modelos e links são compartilhados: todos leem, só o administrador altera.
+- O administrador convida por e-mail em **Conta → Equipe**. A pessoa recebe o link, cria a senha e marca as escolas que supervisiona.
+- Ordem para publicar: (1) desligar o cadastro aberto em Authentication; (2) rodar `supabase/migrations/20261212_multiusuario.sql`; (3) publicar as Edge Functions `lembretes` (atualizada) e `convidar` (nova); (4) publicar o app.
+- Novas escolas entram pelo SQL (`insert into escolas (nome) ...`); depois cada supervisor as marca em Conta.
+- Para tornar alguém administrador: `update perfis set papel = 'admin' where user_id = '...';`

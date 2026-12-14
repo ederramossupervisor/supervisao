@@ -18,7 +18,7 @@ const Utils = (() => {
   };
   const horaInput = t => (t ? t.slice(0, 5) : '');
 
-  const escolaCurta = nome => String(nome ?? '').replace(/^EEEFM\s+/i, '');
+  const escolaCurta = nome => String(nome ?? '').replace(/^(EEEFM|EEEM|CEEFMTI|EE)\s+/i, '');
 
   const dataRelativa = iso => {
     if (iso === hojeISO()) return 'Hoje';
