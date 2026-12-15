@@ -339,3 +339,9 @@ mark { background: #FFE9A6; color: inherit; padding: 0 1px; border-radius: 2px; 
   .cal-cel .cal-ev-cancelado { background: #C0262D; }
   .cal-cel .cal-ev * { display: none; }
 }
+
+/* CadEJA */
+.msg-cadeja { border-left: 3px solid var(--line); padding: 6px 10px; margin-bottom: 10px; background: #FAFBFC; border-radius: 0 6px 6px 0; }
+.msg-resposta { border-left-color: var(--ok); background: var(--ok-soft); }
+.msg-enviado { border-left-color: var(--accent); }
+.msg-texto { white-space: pre-wrap; overflow-wrap: anywhere; font-size: .92rem; }

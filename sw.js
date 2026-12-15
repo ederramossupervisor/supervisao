@@ -1,9 +1,9 @@
-const VERSAO = 'supervisao-v32';
+const VERSAO = 'supervisao-v33';
 const SHELL = [
   './', 'index.html', 'manifest.json', 'css/style.css',
   'js/config.js', 'js/utils.js', 'js/db.js', 'js/auth.js', 'js/email.js',
   'js/tarefas.js', 'js/audio-nota.js', 'js/foto-nota.js', 'js/fila-notas.js', 'js/exportar-nota.js', 'js/transcricao-worker.js', 'js/notas.js', 'js/recorrencia.js', 'js/agenda.js', 'js/conta.js', 'js/roteiro-conteudo.js', 'js/roteiro.js', 'js/circuito.js', 'js/hoje.js',
-  'js/drive.js', 'js/links.js', 'js/edocs.js', 'js/legislacoes.js', 'js/leitura.js', 'js/lote.js', 'js/modelos.js', 'js/biblioteca.js', 'js/pareceres.js', 'js/lote-pareceres.js', 'js/notificacoes.js', 'js/lembretes.js', 'js/busca.js', 'js/app.js'
+  'js/drive.js', 'js/links.js', 'js/edocs.js', 'js/legislacoes.js', 'js/leitura.js', 'js/lote.js', 'js/modelos.js', 'js/biblioteca.js', 'js/pareceres.js', 'js/lote-pareceres.js', 'js/notificacoes.js', 'js/lembretes.js', 'js/cadeja-csv.js', 'js/cadeja.js', 'js/busca.js', 'js/app.js'
 ];
 const CDN = ['cdn.jsdelivr.net', 'fonts.googleapis.com', 'fonts.gstatic.com'];
 

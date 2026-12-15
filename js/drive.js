@@ -116,5 +116,5 @@ const Drive = (() => {
     <input id="f-arquivo" name="arquivo" type="file" class="form-control mb-1" ${obrigatorio ? 'required' : ''}>
     ${atual ? `<p class="small text-secondary mb-3">Atual: ${Utils.esc(atual)}</p>` : '<div class="mb-3"></div>'}`;
 
-  return { enviar, baixar, ver, excluir, mover, tamanho, campoArquivo, botoesHtml, ligarBotoes };
+  return { chamar, enviar, baixar, ver, excluir, mover, tamanho, campoArquivo, botoesHtml, ligarBotoes };
 })();

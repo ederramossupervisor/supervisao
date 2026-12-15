@@ -10,6 +10,7 @@ const App = (() => {
     conta: { rotulo: 'Conta', icone: 'bi-person-circle', modulo: Conta, nav: false },
     roteiro: { rotulo: 'Roteiro', icone: 'bi-list-check', modulo: Roteiro, nav: false },
     lembretes: { rotulo: 'Lembretes', icone: 'bi-bell', modulo: Lembretes, nav: false },
+    cadeja: { rotulo: 'CadEJA', icone: 'bi-mortarboard', modulo: Cadeja, nav: false },
     busca: { rotulo: 'Buscar', icone: 'bi-search', modulo: Busca, nav: false }
   };
 

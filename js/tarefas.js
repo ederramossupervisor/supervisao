@@ -48,6 +48,7 @@ const Tarefas = (() => {
           <div class="item-meta">
             ${t.escolas ? `<span>${Utils.esc(Utils.escolaCurta(t.escolas.nome))}</span>` : ''}
             ${t.prazo ? `<span class="${atrasada ? 'texto-alerta' : ''}"><i class="bi bi-calendar3"></i> ${atrasada ? 'Venceu em ' : ''}${Utils.fmtData(t.prazo)}${t.hora ? ` às ${Utils.fmtHora(t.hora)}` : ''}</span>` : ''}
+            ${!feita && /cadeja/i.test(t.titulo) ? '<a class="chip chip-link" href="#cadeja"><i class="bi bi-mortarboard"></i> Abrir CadEJA</a>' : ''}
             ${t.serie_id ? '<span class="chip" title="Tarefa recorrente"><i class="bi bi-arrow-repeat"></i> Recorrente</span>' : ''}
             ${t.prioridade === 'alta' && !feita ? '<span class="chip chip-alerta">Prioridade alta</span>' : ''}
           </div>
@@ -87,8 +88,8 @@ const Tarefas = (() => {
       });
       const corpo = li.querySelector('[data-acao="editar"]');
       const abrirEdicao = () => formulario(t, aoMudar);
-      corpo.addEventListener('click', abrirEdicao);
-      corpo.addEventListener('keydown', e => { if (e.key === 'Enter') abrirEdicao(); });
+      corpo.addEventListener('click', e => { if (e.target.closest('a')) return; abrirEdicao(); });
+      corpo.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.target.closest('a')) abrirEdicao(); });
     });
   };
 

@@ -28,3 +28,13 @@ Ao alterar arquivos do app, aumente `VERSAO` em `sw.js` para forçar a atualiza�
 - Ordem para publicar: (1) desligar o cadastro aberto em Authentication; (2) rodar `supabase/migrations/20261212_multiusuario.sql`; (3) publicar as Edge Functions `lembretes` (atualizada) e `convidar` (nova); (4) publicar o app.
 - Novas escolas entram pelo SQL (`insert into escolas (nome) ...`); depois cada supervisor as marca em Conta.
 - Para tornar alguém administrador: `update perfis set papel = 'admin' where user_id = '...';`
+
+## CadEJA
+
+Tela `#cadeja` (aberta pelo botão “Abrir CadEJA” nas tarefas com “CadEJA” no título): sobe a planilha “solicitações de vagas”
+do portal, mostra quem está com situação “Aguardando contato”, o usuário escolhe a escola de cada cidadão e o app envia um
+e-mail por cidadão. Cada envio e cada resposta colada ficam no Registro. Ao enviar todos, a tarefa recorrente de verificação
+é concluída (e a próxima ocorrência da série aparece).
+
+- Banco: `supabase/migrations/20261215_cadeja.sql` (não guarda CPF nem data de nascimento).
+- Envio automático: `apps-script/Code.gs` (Apps Script completo, já com a ação `email`; publique uma nova versão). Sem ele, o app oferece o envio manual (mailto).
