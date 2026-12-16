@@ -80,6 +80,12 @@ function excluir_(req) {
 // O e-mail sai da conta que executa o script, e as respostas das escolas chegam nessa caixa de entrada.
 const EMAIL_DOMINIOS_PERMITIDOS = ['sedu.es.gov.br', 'edu.es.gov.br'];
 
+// Execute esta função UMA vez no editor (botão Executar) para o Google pedir a permissão de envio de e-mail.
+// Não envia nada: só consulta a cota diária e, com isso, dispara a tela de autorização.
+function autorizarEmail() {
+  Logger.log('Permissão de e-mail ok. Envios restantes hoje: ' + MailApp.getRemainingDailyQuota());
+}
+
 function email_(req) {
   const para = String(req.para || '').trim().toLowerCase();
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(para)) throw new Error('E-mail do destinatário inválido.');
@@ -87,8 +93,22 @@ function email_(req) {
   const assunto = String(req.assunto || '').slice(0, 200);
   const corpo = String(req.corpo || '');
   if (!assunto || !corpo) throw new Error('Assunto e texto são obrigatórios.');
-  MailApp.sendEmail({ to: para, subject: assunto, body: corpo });
+
+  // Fecha o e-mail como a sua assinatura padrão: "Atenciosamente," + imagem da assinatura
+  const opcoes = { to: para, subject: assunto, body: corpo + '\n\nAtenciosamente,' };
+  let imagem = '';
+  if (req.assinatura && String(req.assinatura).length < 700000) {
+    opcoes.inlineImages = { assinatura: Utilities.newBlob(Utilities.base64Decode(req.assinatura), 'image/png', 'assinatura.png') };
+    imagem = '<img src="cid:assinatura" alt="Assinatura" width="600" style="width:600px;max-width:100%;height:auto;border:0">';
+  }
+  opcoes.htmlBody = '<div style="font-family:Arial,Helvetica,sans-serif;font-size:14px;color:#222">' +
+    htmlSeguro_(corpo).replace(/\n/g, '<br>') + '<br><br>Atenciosamente,<br>' + imagem + '</div>';
+  MailApp.sendEmail(opcoes);
   return { ok: true };
+}
+
+function htmlSeguro_(s) {
+  return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 }
 
 /* ---------- Pastas ---------- */

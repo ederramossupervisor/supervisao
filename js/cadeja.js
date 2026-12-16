@@ -23,10 +23,7 @@ O(a) cidadão(ã) abaixo manifestou, pela plataforma CadEJA, o desejo de retorna
 
 {dados}
 
-Peço a gentileza de responder a este e-mail informando o resultado do contato (matrícula realizada, sem retorno, entre outros).
-
-Atenciosamente,
-{assinatura}`;
+Peço a gentileza de responder a este e-mail informando o resultado do contato (matrícula realizada, sem retorno, entre outros).`;
 
   let aba = 'novo';
   let escolas = [];
@@ -55,21 +52,15 @@ Atenciosamente,
     `Protocolo CadEJA: ${c.protocolo}`
   ].filter(Boolean).join('\n');
 
-  const preencher = (modelo, c, assinatura) => modelo
+  const preencher = (modelo, c) => modelo
     .replaceAll('{saudacao}', saudacao())
     .replaceAll('{dados}', blocoDados(c))
-    .replaceAll('{assinatura}', assinatura)
+    .replaceAll('{assinatura}', '')
     .replaceAll('{nome}', c.nome)
     .replaceAll('{telefone}', c.telefone || '')
-    .replaceAll('{protocolo}', c.protocolo);
-
-  const nomeUsuario = async () => {
-    try {
-      const { data: u } = await sb().auth.getUser();
-      const { data } = await sb().from('perfis').select('nome').eq('user_id', u.user.id).maybeSingle();
-      return data?.nome || '';
-    } catch (_) { return ''; }
-  };
+    .replaceAll('{protocolo}', c.protocolo)
+    // “Atenciosamente” e a assinatura são colocados pelo envio; evita repetir se o modelo já tiver
+    .replace(/\s*atenciosamente,?[\s\S]*$/i, '');
 
   // ---------------------------------------------------------------- tarefa recorrente "Verificar CadEJA"
   const tarefasCadeja = async () => {
@@ -88,7 +79,14 @@ Atenciosamente,
 
   // ---------------------------------------------------------------- envio
   // Envia pelo Apps Script (conta do próprio usuário). Ação 'email' do apps-script/Code.gs
-  const enviarEmail = ({ para, assunto, corpo }) => Drive.chamar({ acao: 'email', para, assunto, corpo });
+  // A imagem da assinatura (img/assinatura-email.png) vai junto; o script a coloca no fim do e-mail
+  let assinaturaImagem;
+  const carregarAssinatura = () => assinaturaImagem ??= fetch('img/assinatura-email.png')
+    .then(r => (r.ok ? r.blob() : Promise.reject(new Error('sem imagem'))))
+    .then(b => new Promise((ok, erro) => { const f = new FileReader(); f.onload = () => ok(String(f.result).split(',')[1]); f.onerror = erro; f.readAsDataURL(b); }))
+    .catch(() => null);
+  const enviarEmail = async ({ para, assunto, corpo }) =>
+    Drive.chamar({ acao: 'email', para, assunto, corpo, assinatura: await carregarAssinatura() });
 
   const registrarEnvio = async (c, escola, assunto, corpo) => {
     const agora = new Date().toISOString();
@@ -97,7 +95,7 @@ Atenciosamente,
     }).eq('id', c.id);
     if (error) throw error;
     const { error: e2 } = await sb().from('cadeja_mensagens').insert({
-      encaminhamento_id: c.id, tipo: 'enviado', assunto, texto: `Para: ${escola.nome} <${escola.email}>\n\n${corpo}`
+      encaminhamento_id: c.id, tipo: 'enviado', assunto, texto: `Para: ${escola.nome} <${escola.email}>\n\n${corpo}\n\nAtenciosamente,`
     });
     if (e2) throw e2;
   };
@@ -163,7 +161,6 @@ Atenciosamente,
     if (!lote.length) { Utils.toast('Selecione ao menos um cidadão.', 'erro'); return; }
     const semEscola = lote.filter(x => !x.escola);
     if (semEscola.length) { Utils.toast(`Escolha a escola de ${semEscola.length} cidadão(s) antes de enviar.`, 'erro'); return; }
-    const assinatura = await nomeUsuario();
 
     const porEscola = new Map();
     lote.forEach(({ escola }) => porEscola.set(escola.nome, (porEscola.get(escola.nome) ?? 0) + 1));
@@ -176,24 +173,24 @@ Atenciosamente,
         <ul class="small">${[...porEscola].map(([n, q]) => `<li>${Utils.esc(n)}: ${q}</li>`).join('')}</ul>
         <label class="form-label" for="cj-assunto">Assunto</label>
         <input id="cj-assunto" class="form-control mb-3" value="${Utils.esc(guardado('cadeja-assunto', TEMPLATE_ASSUNTO))}">
-        <label class="form-label" for="cj-corpo">Texto <span class="text-muted small">(use {nome}, {dados}, {saudacao}, {assinatura})</span></label>
-        <textarea id="cj-corpo" class="form-control texto-email mb-3" rows="14">${Utils.esc(guardado('cadeja-corpo', TEMPLATE_CORPO))}</textarea>
+        <label class="form-label" for="cj-corpo">Texto <span class="text-muted small">(use {nome}, {dados}, {saudacao})</span></label>
+        <textarea id="cj-corpo" class="form-control texto-email mb-3" rows="14">${Utils.esc(guardado('cadeja-corpo-v2', TEMPLATE_CORPO))}</textarea>
         <details><summary class="small">Ver como ficará o primeiro e-mail</summary><pre class="texto-email small mt-2 mb-0" id="cj-previa" style="white-space:pre-wrap"></pre></details>
-        ${assinatura ? '' : '<p class="small text-warning mb-0 mt-2">Seu nome não está no perfil; a assinatura ficará vazia (Conta &gt; nome).</p>'}`,
+        <p class="small text-secondary mb-0 mt-2">No envio automático, “Atenciosamente,” e a imagem da sua assinatura são adicionados ao final.</p>`,
       aoSalvar: async root => {
         const assuntoModelo = root.querySelector('#cj-assunto').value.trim();
         const corpoModelo = root.querySelector('#cj-corpo').value;
         if (!assuntoModelo || !corpoModelo.trim()) { Utils.toast('Preencha o assunto e o texto.', 'erro'); return false; }
         guardar('cadeja-assunto', assuntoModelo);
-        guardar('cadeja-corpo', corpoModelo);
-        const mensagens = lote.map(({ c }) => ({ assunto: preencher(assuntoModelo, c, assinatura), corpo: preencher(corpoModelo, c, assinatura) }));
+        guardar('cadeja-corpo-v2', corpoModelo);
+        const mensagens = lote.map(({ c }) => ({ assunto: preencher(assuntoModelo, c), corpo: preencher(corpoModelo, c) }));
         executar(view, lote, mensagens, tarefaId);
         return false; // o próprio executar() troca o conteúdo da janela
       }
     });
     const atualizarPrevia = () => {
       el.querySelector('#cj-previa').textContent =
-        `Para: ${lote[0].escola.email}\nAssunto: ${preencher(el.querySelector('#cj-assunto').value, lote[0].c, assinatura)}\n\n${preencher(el.querySelector('#cj-corpo').value, lote[0].c, assinatura)}`;
+        `Para: ${lote[0].escola.email}\nAssunto: ${preencher(el.querySelector('#cj-assunto').value, lote[0].c)}\n\n${preencher(el.querySelector('#cj-corpo').value, lote[0].c)}\n\nAtenciosamente,\n[imagem da assinatura]`;
     };
     el.querySelector('#cj-assunto').addEventListener('input', atualizarPrevia);
     el.querySelector('#cj-corpo').addEventListener('input', atualizarPrevia);
