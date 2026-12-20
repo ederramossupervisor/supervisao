@@ -32,3 +32,5 @@ create policy leitura_todos on public.atos_autorizativos
 drop policy if exists admin_escreve on public.atos_autorizativos;
 create policy admin_escreve on public.atos_autorizativos
   for all to authenticated using (eh_admin()) with check (eh_admin());
+
+grant select, insert, update, delete on public.atos_autorizativos to authenticated;

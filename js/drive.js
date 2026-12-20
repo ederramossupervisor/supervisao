@@ -98,6 +98,7 @@ const Drive = (() => {
     [['ver', () => ver(reg.drive_file_id, reg.mime_type, reg.nome_arquivo)],
      ['baixar', () => baixar(reg.drive_file_id, reg.nome_arquivo)]].forEach(([acao, fn]) => {
       const bt = li.querySelector(`[data-acao="${acao}"]`);
+      if (!bt) return;
       bt.addEventListener('click', async () => {
         bt.disabled = true;
         try { await fn(); } catch (e) { Utils.erro(e); } finally { bt.disabled = false; }
