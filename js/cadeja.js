@@ -1,16 +1,63 @@
 // Fluxo CadEJA: lê a planilha do portal, encaminha cada cidadão à escola de EJA por e-mail
 // e guarda as mensagens enviadas e as respostas das escolas.
 const Cadeja = (() => {
+  const MUNICIPIOS = ['Afonso Cláudio', 'Brejetuba', 'Conceição do Castelo', 'Domingos Martins', 'Laranja da Terra', 'Santa Maria de Jetibá', 'Venda Nova do Imigrante'];
+  // vizinhos dentro da regional, para sugerir escola fora do município quando não há oferta local
+  const VIZINHOS = {
+    'Afonso Cláudio': ['Laranja da Terra', 'Santa Maria de Jetibá', 'Domingos Martins', 'Brejetuba', 'Conceição do Castelo'],
+    'Brejetuba': ['Afonso Cláudio', 'Conceição do Castelo', 'Laranja da Terra'],
+    'Conceição do Castelo': ['Venda Nova do Imigrante', 'Brejetuba', 'Domingos Martins', 'Afonso Cláudio'],
+    'Domingos Martins': ['Venda Nova do Imigrante', 'Conceição do Castelo', 'Santa Maria de Jetibá', 'Afonso Cláudio'],
+    'Laranja da Terra': ['Afonso Cláudio', 'Santa Maria de Jetibá', 'Brejetuba'],
+    'Santa Maria de Jetibá': ['Afonso Cláudio', 'Laranja da Terra', 'Domingos Martins'],
+    'Venda Nova do Imigrante': ['Conceição do Castelo', 'Domingos Martins']
+  };
+  const ETAPAS = [['eja_anos_iniciais', 'Anos iniciais'], ['eja_anos_finais', 'Anos finais'], ['eja_medio', 'Ensino Médio']];
+  const FLEX = 'Flexível (semipresencial)';
+  // cadastro padrão das escolas de EJA/NEEJA da regional (levantamento de 20/12/2026)
   const PADRAO = [
-    ['EEEFM José Cupertino', 'escolajosecupertino@sedu.es.gov.br'],
-    ['EEEFM Fioravante Caliman', 'escolafioravante@sedu.es.gov.br'],
-    ['EEEFM Teófilo Paulino', 'escolateofilo@sedu.es.gov.br'],
-    ['EEEFM Graça Aranha', 'escolagracaaranha@sedu.es.gov.br'],
-    ['EEEFM Luiz Jouffroy', 'escolaluiz@sedu.es.gov.br'],
-    ['EEEFM Profª Aldy Soares Merçon Vargas', 'escolaaldy@sedu.es.gov.br'],
-    ['EEEFM Álvaro Castelo', 'escolaalvarocastelo@sedu.es.gov.br'],
-    ['CEEFMTI Elisa Paiva', 'ceefmtielisapaiva@sedu.es.gov.br']
+    { nome: 'EEEFM José Cupertino', email: 'escolajosecupertino@sedu.es.gov.br', municipio: 'Afonso Cláudio', rede: 'Estadual', modalidade: 'NEEJA', turno: FLEX, eja_anos_iniciais: true, eja_anos_finais: true, eja_medio: true, observacao: 'EJA presencial encerrada em 2025; hoje só NEEJA.' },
+    { nome: "EMEF Augusta Lamas D'Ávila", email: 'em.augustalamas@afonsoclaudio.es.gov.br', municipio: 'Afonso Cláudio', rede: 'Municipal', modalidade: 'EJA presencial', turno: 'Noturno', eja_anos_iniciais: true, observacao: 'EJA 1º segmento retomada em 2025.' },
+    { nome: 'EEEFM Álvaro Castelo', email: 'escolaalvarocastelo@sedu.es.gov.br', municipio: 'Brejetuba', rede: 'Estadual', modalidade: 'NEEJA', turno: FLEX, eja_anos_iniciais: true, eja_anos_finais: true, eja_medio: true },
+    { nome: 'EEEFM Profª Aldy Soares Merçon Vargas', email: 'escolaaldy@sedu.es.gov.br', municipio: 'Conceição do Castelo', rede: 'Estadual', modalidade: 'EJA presencial', turno: 'Noturno', eja_anos_finais: true, eja_medio: true },
+    { nome: 'CEEFMTI Elisa Paiva', email: 'ceefmtielisapaiva@sedu.es.gov.br', municipio: 'Conceição do Castelo', rede: 'Estadual', modalidade: 'EJA presencial', eja_medio: true, sugerir: false, observacao: 'Sem EJA em 2025/2026; EJA Profissional (Médio) a partir de 2027. Não sugerir para demandas atuais.' },
+    { nome: 'EEEFM Teófilo Paulino', email: 'escolateofilo@sedu.es.gov.br', municipio: 'Domingos Martins', rede: 'Estadual', modalidade: 'NEEJA', turno: FLEX, eja_anos_iniciais: true, eja_anos_finais: true, eja_medio: true, observacao: 'NEEJA autorizado em 2026 (Portaria SEDU 102-R).' },
+    { nome: 'EEEFM Luiz Jouffroy', email: 'escolaluiz@sedu.es.gov.br', municipio: 'Laranja da Terra', rede: 'Estadual', modalidade: 'NEEJA', turno: FLEX, eja_anos_finais: true, eja_medio: true, observacao: '1º segmento a confirmar.' },
+    { nome: 'EEEFM Graça Aranha', email: 'escolagracaaranha@sedu.es.gov.br', municipio: 'Santa Maria de Jetibá', rede: 'Estadual', modalidade: 'EJA + NEEJA', turno: 'Noturno / flexível', eja_anos_iniciais: true, eja_anos_finais: true, eja_medio: true },
+    { nome: 'EEEFM Fioravante Caliman', email: 'escolafioravante@sedu.es.gov.br', municipio: 'Venda Nova do Imigrante', rede: 'Estadual', modalidade: 'NEEJA', turno: FLEX, eja_anos_finais: true, eja_medio: true, observacao: '1º segmento incerto: título da Res. CEE 9.200/2026 cita, Art. 2º aprova só 2º segmento + Médio. Confirmar com a escola.' }
   ];
+
+  // ---------------------------------------------------------------- sugestão de escola
+  const semAcento = s => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+  // etapa demandada a partir da escolaridade informada no CadEJA; null = não identificável (escolha manual)
+  const etapaDemanda = escolaridade => {
+    const t = semAcento(escolaridade);
+    if (!t) return null;
+    if (/nao alfabetiz|sem escolaridade|alfabetiza|series iniciais|anos iniciais|1.? segmento/.test(t)) return 'eja_anos_iniciais';
+    if (/series finais|anos finais|2.? segmento/.test(t)) return 'eja_anos_finais';
+    if (/ensino medio|medio/.test(t)) return 'eja_medio';
+    if (/fundamental/.test(t)) return 'eja_anos_finais';
+    return null;
+  };
+  const rotuloEtapa = campo => ETAPAS.find(([c]) => c === campo)?.[1] ?? '';
+  const etapasOfertadas = e => ETAPAS.filter(([c]) => e[c]).map(([, r]) => r);
+  // sugere escola ativa do mesmo município que cubra a etapa; sem oferta local, a do município vizinho.
+  // Entre candidatas, prefere a mais específica (menos etapas ofertadas). Retorna { escola, fora, etapa } ou null.
+  const sugerirEscola = (cidadao, lista) => {
+    const etapa = etapaDemanda(cidadao.escolaridade);
+    if (!etapa) return null;
+    const candidatas = (lista ?? escolas).filter(e => e.ativa && e.sugerir !== false && e[etapa]);
+    if (!candidatas.length) return null;
+    const mun = MUNICIPIOS.find(m => semAcento(m) === semAcento(cidadao.municipio));
+    const ordem = mun ? [mun, ...(VIZINHOS[mun] ?? []), ...MUNICIPIOS.filter(m => m !== mun && !(VIZINHOS[mun] ?? []).includes(m))] : MUNICIPIOS;
+    for (const m of ordem) {
+      const doMunicipio = candidatas.filter(e => semAcento(e.municipio) === semAcento(m))
+        .sort((a, b) => etapasOfertadas(a).length - etapasOfertadas(b).length || a.nome.localeCompare(b.nome));
+      if (doMunicipio.length) return { escola: doMunicipio[0], fora: !!mun && m !== mun, etapa };
+    }
+    return null;
+  };
+
   const STATUS = { pendente: 'Aguardando envio', enviado: 'Aguardando resposta', respondido: 'Respondido', encerrado: 'Encerrado' };
   const CLASSE_STATUS = { pendente: '', enviado: 'chip-alerta', respondido: 'chip-ok', encerrado: '' };
 
@@ -274,7 +321,9 @@ Peço a gentileza de responder a este e-mail informando o resultado do contato (
     if (pend.error) throw pend.error;
     const pendentes = pend.data;
     const ativas = escolas.filter(e => e.ativa);
-    const opcoes = sel => `<option value="">Escolha a escola…</option>` + ativas.map(e => `<option value="${e.id}" ${e.id === sel ? 'selected' : ''}>${Utils.esc(e.nome)}</option>`).join('');
+    const opcoes = sel => `<option value="">Escolha a escola…</option>` + ativas.map(e => `<option value="${e.id}" ${e.id === sel ? 'selected' : ''}>${Utils.esc(e.nome)}${e.municipio ? ` (${Utils.esc(e.municipio)})` : ''}</option>`).join('');
+    // pré-seleção automática (editável): só para quem ainda não tem escola escolhida
+    const sugestoes = new Map(pendentes.filter(c => !c.escola_id).map(c => [c.id, sugerirEscola(c, ativas)]).filter(([, s]) => s));
     const r = resumoImportacao;
 
     box.innerHTML = `
@@ -292,10 +341,11 @@ Peço a gentileza de responder a este e-mail informando o resultado do contato (
 
       <section class="cartao">
         <h2 class="secao">2. Escolha a escola de cada cidadão <span class="contagem">${pendentes.length}</span></h2>
+        <p class="small text-secondary">A escola vem pré-selecionada pela sugestão automática (mesmo município e etapa ofertada); confira e troque se precisar antes de enviar.</p>
         ${!ativas.length ? `<p class="mb-0">Cadastre as escolas que ofertam EJA na aba <a href="#cadeja" data-ir="escolas">Escolas</a>.</p>` :
           !pendentes.length ? Utils.vazio('Ninguém aguardando envio.', 'Suba uma planilha acima. Se o CadEJA não tiver ninguém novo, você pode concluir a tarefa de verificação abaixo.') : `
           <div class="d-flex flex-wrap gap-2 align-items-center mb-3">
-            <span class="small">Mesma escola para quem ainda não tem:</span>
+            <span class="small">Mesma escola para quem ficou sem sugestão:</span>
             <select id="cj-todos" class="form-select form-select-sm" style="width:auto;max-width:100%">${opcoes('')}</select>
             <button type="button" class="btn btn-sm btn-light" id="cj-aplicar">Aplicar</button>
           </div>
@@ -306,7 +356,8 @@ Peço a gentileza de responder a este e-mail informando o resultado do contato (
                 <td><input type="checkbox" class="form-check-input cj-sel" ${desmarcados.has(c.id) ? '' : 'checked'} aria-label="Enviar para ${Utils.esc(c.nome)}"></td>
                 <td><strong>${Utils.esc(c.nome)}</strong><div class="small text-secondary">${Utils.esc(c.telefone || 'sem telefone')}${c.outro_contato ? ` · ${Utils.esc(c.outro_contato)}` : ''}${c.bairro ? `<br>${Utils.esc(c.bairro)}` : ''}</div></td>
                 <td class="small">${Utils.esc(c.escolaridade || '—')}<br>${Utils.esc(c.turno || '')}</td>
-                <td><select class="form-select form-select-sm cj-escola" aria-label="Escola de ${Utils.esc(c.nome)}">${opcoes(c.escola_id)}</select></td>
+                <td><select class="form-select form-select-sm cj-escola" aria-label="Escola de ${Utils.esc(c.nome)}">${opcoes(c.escola_id ?? sugestoes.get(c.id)?.escola.id)}</select>
+                ${sugestoes.has(c.id) ? `<div class="small ${sugestoes.get(c.id).fora ? 'text-warning-emphasis' : 'text-secondary'}"><i class="bi bi-lightbulb"></i> Sugerida: ${sugestoes.get(c.id).fora ? `sem oferta de ${rotuloEtapa(sugestoes.get(c.id).etapa).toLowerCase()} em ${Utils.esc(c.municipio)} — escola de ${Utils.esc(sugestoes.get(c.id).escola.municipio)} (fora do município)` : `mesmo município, oferta ${rotuloEtapa(sugestoes.get(c.id).etapa).toLowerCase()}`}</div>` : ''}</td>
               </tr>`).join('')}</tbody></table></div>`}
       </section>
 
@@ -352,8 +403,8 @@ Peço a gentileza de responder a este e-mail informando o resultado do contato (
       if (aplicar) aplicar.onclick = async () => {
         const escolaId = box.querySelector('#cj-todos').value;
         if (!escolaId) { Utils.toast('Escolha a escola para aplicar.', 'erro'); return; }
-        const ids = pendentes.filter(p => !p.escola_id).map(p => p.id);
-        if (!ids.length) { Utils.toast('Todos já têm escola.'); return; }
+        const ids = pendentes.filter(p => !p.escola_id && !sugestoes.has(p.id)).map(p => p.id);
+        if (!ids.length) { Utils.toast('Todos já têm escola ou sugestão.'); return; }
         const { error } = await sb().from('cadeja_encaminhamentos').update({ escola_id: escolaId }).in('id', ids);
         if (error) Utils.erro(error); else render(view);
       };
@@ -465,23 +516,52 @@ Peço a gentileza de responder a este e-mail informando o resultado do contato (
 
   // ---------------------------------------------------------------- aba: Escolas
   const formEscola = (e, view) => {
+    const opcoesSel = (valores, atual) => `<option value="">—</option>` + valores.map(v => `<option ${v === atual ? 'selected' : ''}>${Utils.esc(v)}</option>`).join('');
     Modal.abrir({
       titulo: e ? 'Editar escola' : 'Nova escola de EJA',
       corpo: `
         <label class="form-label" for="ce-nome">Nome da escola</label>
         <input id="ce-nome" class="form-control mb-3" value="${Utils.esc(e?.nome)}">
         <label class="form-label" for="ce-email">E-mail</label>
-        <input id="ce-email" type="email" class="form-control" value="${Utils.esc(e?.email)}">`,
+        <input id="ce-email" type="email" class="form-control mb-3" value="${Utils.esc(e?.email)}">
+        <div class="row g-2 mb-3">
+          <div class="col-6"><label class="form-label" for="ce-municipio">Município</label>
+            <select id="ce-municipio" class="form-select">${opcoesSel(MUNICIPIOS, e?.municipio)}</select></div>
+          <div class="col-6"><label class="form-label" for="ce-rede">Rede</label>
+            <select id="ce-rede" class="form-select">${opcoesSel(['Estadual', 'Municipal'], e?.rede)}</select></div>
+          <div class="col-6"><label class="form-label" for="ce-modalidade">Modalidade</label>
+            <select id="ce-modalidade" class="form-select">${opcoesSel(['EJA presencial', 'NEEJA', 'EJA + NEEJA'], e?.modalidade)}</select></div>
+          <div class="col-6"><label class="form-label" for="ce-turno">Turno</label>
+            <input id="ce-turno" class="form-control" placeholder="Noturno, flexível…" value="${Utils.esc(e?.turno)}"></div>
+        </div>
+        <div class="mb-3"><span class="form-label d-block">Etapas ofertadas</span>
+          ${ETAPAS.map(([campo, rotulo]) => `<div class="form-check form-check-inline"><input class="form-check-input ce-etapa" type="checkbox" id="ce-${campo}" data-campo="${campo}" ${e?.[campo] ? 'checked' : ''}><label class="form-check-label" for="ce-${campo}">${rotulo}</label></div>`).join('')}
+        </div>
+        <div class="form-check form-switch mb-3">
+          <input class="form-check-input" type="checkbox" role="switch" id="ce-sugerir" ${e?.sugerir === false ? '' : 'checked'}>
+          <label class="form-check-label" for="ce-sugerir">Entrar na sugestão automática de escola</label>
+        </div>
+        <label class="form-label" for="ce-obs">Observação</label>
+        <textarea id="ce-obs" class="form-control" rows="2">${Utils.esc(e?.observacao)}</textarea>`,
       aoExcluir: e ? async () => {
         const { error } = await sb().from('cadeja_escolas').delete().eq('id', e.id);
         if (error) throw error;
         render(view);
       } : undefined,
       aoSalvar: async root => {
-        const nome = root.querySelector('#ce-nome').value.trim();
-        const email = root.querySelector('#ce-email').value.trim().toLowerCase();
-        if (!nome || !emailValido(email)) { Utils.toast('Informe o nome e um e-mail válido.', 'erro'); return false; }
-        const { error } = e ? await sb().from('cadeja_escolas').update({ nome, email }).eq('id', e.id) : await sb().from('cadeja_escolas').insert({ nome, email });
+        const dados = {
+          nome: root.querySelector('#ce-nome').value.trim(),
+          email: root.querySelector('#ce-email').value.trim().toLowerCase(),
+          municipio: root.querySelector('#ce-municipio').value || null,
+          rede: root.querySelector('#ce-rede').value || null,
+          modalidade: root.querySelector('#ce-modalidade').value || null,
+          turno: root.querySelector('#ce-turno').value.trim() || null,
+          sugerir: root.querySelector('#ce-sugerir').checked,
+          observacao: root.querySelector('#ce-obs').value.trim() || null
+        };
+        root.querySelectorAll('.ce-etapa').forEach(c => { dados[c.dataset.campo] = c.checked; });
+        if (!dados.nome || !emailValido(dados.email)) { Utils.toast('Informe o nome e um e-mail válido.', 'erro'); return false; }
+        const { error } = e ? await sb().from('cadeja_escolas').update(dados).eq('id', e.id) : await sb().from('cadeja_escolas').insert(dados);
         if (error) throw error;
         render(view);
       }
@@ -492,16 +572,19 @@ Peço a gentileza de responder a este e-mail informando o resultado do contato (
     box.innerHTML = `
       <div class="d-flex flex-wrap gap-2 mb-3">
         <button type="button" class="btn btn-primary" id="ce-nova"><i class="bi bi-plus-lg"></i> Nova escola</button>
-        <button type="button" class="btn btn-light" id="ce-padrao">Adicionar as ${PADRAO.length} escolas de EJA de Afonso Cláudio</button>
+        <button type="button" class="btn btn-light" id="ce-padrao">Adicionar as ${PADRAO.length} escolas de EJA/NEEJA da regional</button>
       </div>
       ${escolas.length ? `<ul class="lista">${escolas.map(e => `
         <li class="item" data-id="${e.id}">
-          <div class="item-corpo" role="button" tabindex="0"><div class="item-titulo">${Utils.esc(e.nome)}</div><div class="item-meta"><span>${Utils.esc(e.email)}</span>${e.ativa ? '' : '<span class="chip">Desativada</span>'}</div></div>
+          <div class="item-corpo" role="button" tabindex="0"><div class="item-titulo">${Utils.esc(e.nome)}</div>
+            <div class="item-meta"><span>${Utils.esc(e.email)}</span>${e.ativa ? '' : '<span class="chip">Desativada</span>'}${e.sugerir === false ? '<span class="chip chip-alerta">Fora da sugestão</span>' : ''}</div>
+            <div class="item-meta">${[e.municipio, e.rede, e.modalidade, e.turno, etapasOfertadas(e).join(' · ') || null].filter(Boolean).map(v => `<span class="chip">${Utils.esc(v)}</span>`).join('')}</div>
+            ${e.observacao ? `<div class="small text-secondary">${Utils.esc(e.observacao)}</div>` : ''}</div>
           <div class="form-check form-switch"><input class="form-check-input ce-ativa" type="checkbox" role="switch" ${e.ativa ? 'checked' : ''} aria-label="Ativa"></div>
         </li>`).join('')}</ul>` : Utils.vazio('Nenhuma escola cadastrada.', 'Cadastre as escolas que ofertam EJA e os e-mails que recebem os encaminhamentos.')}`;
     box.querySelector('#ce-nova').onclick = () => formEscola(null, view);
     box.querySelector('#ce-padrao').onclick = async () => {
-      const faltam = PADRAO.filter(([, email]) => !escolas.some(e => e.email === email)).map(([nome, email]) => ({ nome, email }));
+      const faltam = PADRAO.filter(p => !escolas.some(e => e.email === p.email));
       if (!faltam.length) { Utils.toast('Todas já estão cadastradas.'); return; }
       const { error } = await sb().from('cadeja_escolas').insert(faltam);
       if (error) Utils.erro(error); else render(view);
@@ -537,5 +620,5 @@ Peço a gentileza de responder a este e-mail informando o resultado do contato (
     else renderEscolas(box, view);
   };
 
-  return { render };
+  return { render, sugerirEscola, etapaDemanda };
 })();
