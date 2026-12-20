@@ -4,6 +4,7 @@ const Biblioteca = (() => {
     edocs:       { rotulo: 'E-Docs',       modulo: Edocs },
     legislacoes: { rotulo: 'Legislações',  modulo: Legislacoes },
     atos:        { rotulo: 'Atos das escolas', modulo: Atos },
+    renovacoes:  { rotulo: 'Renovações',   modulo: Renovacoes },
     modelos:     { rotulo: 'Modelos',      modulo: Modelos }
   };
   let aba = 'links';

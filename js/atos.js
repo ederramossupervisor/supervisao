@@ -126,6 +126,27 @@ const Atos = (() => {
     });
   };
 
+  // Faixa de vencimentos: vencidos e vencendo em até 12 meses, com dias
+  // restantes e janela ideal de protocolo (abril/outubro, Res. 9.110/2025).
+  // O fluxo completo fica na aba Renovações da Biblioteca.
+  const faixaVencimentos = () => {
+    const itens = cache
+      .map(a => ({ a, venc: Renovacoes.vencimentoDe(a) }))
+      .filter(x => x.venc && /credenciamento|aprova/i.test(x.a.natureza ?? ''))
+      .map(x => ({ ...x, dias: Renovacoes.diasAte(x.venc.data) }))
+      .filter(x => x.dias <= 365)
+      .sort((x, y) => x.dias - y.dias);
+    if (!itens.length) return '';
+    const linha = ({ a, venc, dias }) => {
+      const janela = Renovacoes.janelaIdeal(venc.data);
+      return `<div class="item-obs ${dias < 0 ? 'texto-alerta' : ''}"><i class="bi bi-exclamation-triangle"></i> <strong>${Utils.esc(Utils.escolaCurta(a.escola))}</strong> — ${Utils.esc(a.modalidade ?? a.ato)}: ${dias < 0 ? `vencido há ${-dias} dias` : `vence em ${dias} dias`} (${Utils.fmtData(Utils.paraISO(venc.data))}${venc.estimado ? ', estimado' : ''}); protocolar renovação em <strong>${janela.rotulo}</strong>.</div>`;
+    };
+    return `<div class="border rounded p-2 mb-3">
+      <div class="small fw-semibold mb-1">Vencimentos próximos — veja o fluxo na aba Renovações</div>
+      ${itens.map(linha).join('')}
+    </div>`;
+  };
+
   const render = async box => {
     cache = await carregar();
     const alertas = cache.filter(a => selo(a));
@@ -133,7 +154,8 @@ const Atos = (() => {
       <div class="barra-aba">
         <button class="btn btn-primary" id="novo-ato"><i class="bi bi-plus-lg"></i> Novo ato</button>
       </div>
-      ${alertas.length ? `<div class="item-obs texto-alerta mb-2"><i class="bi bi-exclamation-triangle"></i> ${alertas.length} ato${alertas.length > 1 ? 's' : ''} com alerta: ${alertas.slice(0, 3).map(a => `${Utils.esc(Utils.escolaCurta(a.escola))} — ${Utils.esc(a.modalidade ?? a.ato)}`).join('; ')}${alertas.length > 3 ? '…' : ''}</div>` : ''}
+      ${faixaVencimentos()}
+      ${alertas.length ? `<div class="item-obs texto-alerta mb-2"><i class="bi bi-exclamation-triangle"></i> ${alertas.length} ato${alertas.length > 1 ? 's' : ''} com alerta.</div>` : ''}
       <div class="filtros">
         <input id="fa-busca" type="search" class="form-control form-control-sm" placeholder="Buscar por ato, modalidade ou observação" value="${Utils.esc(f.busca)}" aria-label="Buscar">
         <select id="fa-escola" class="form-select form-select-sm" aria-label="Escola">${opcoes(valores('escola').sort(), f.escola, 'Todas as escolas')}</select>
