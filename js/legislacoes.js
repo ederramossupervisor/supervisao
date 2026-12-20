@@ -67,7 +67,7 @@ const Legislacoes = (() => {
       (!f.ano || String(l.ano) === f.ano) &&
       (!f.tema || l.tema === f.tema) &&
       (!num || (l.numero ?? '').toLowerCase().includes(num)) &&
-      (!termo || `${l.titulo} ${l.ementa ?? ''} ${l.nome_arquivo}`.toLowerCase().includes(termo))
+      (!termo || `${l.titulo} ${l.ementa ?? ''} ${l.nome_arquivo ?? ''}`.toLowerCase().includes(termo))
     );
   };
 
@@ -82,12 +82,12 @@ const Legislacoes = (() => {
           <span class="chip chip-tipo">${Utils.esc(identificacao(l))}</span>
           ${sit ? `<span class="chip ${sit.classe}">${sit.texto}</span>` : ''}
           ${l.tema ? `<span>${Utils.esc(l.tema)}</span>` : ''}
-          <span>${Drive.tamanho(l.tamanho)}</span>
+          ${l.tamanho ? `<span>${Drive.tamanho(l.tamanho)}</span>` : ''}
           ${n ? `<button type="button" class="chip chip-tipo border-0" data-acao="vinculos" aria-label="Ver vínculos de ${Utils.esc(l.titulo)}"><i class="bi bi-diagram-3"></i> ${n} vínculo${n > 1 ? 's' : ''}</button>` : ''}
         </div>
         ${l.ementa ? `<div class="ementa">${Utils.esc(l.ementa)}</div>` : ''}
       </div>
-      ${Drive.botoesHtml(l.titulo)}
+      ${l.drive_file_id ? Drive.botoesHtml(l.titulo) : (l.link_oficial ? `<div class="acoes"><a class="btn btn-sm btn-primary" href="${Utils.esc(l.link_oficial)}" target="_blank" rel="noopener" aria-label="Abrir link oficial de ${Utils.esc(l.titulo)}" title="Link oficial"><i class="bi bi-box-arrow-up-right"></i></a></div>` : '')}
     </li>`;
   };
 
@@ -105,7 +105,7 @@ const Legislacoes = (() => {
               <div class="item-titulo">${Utils.esc(it.outra.titulo)}</div>
               <div class="item-meta"><span class="chip chip-tipo">${Utils.esc(identificacao(it.outra))}</span></div>
             </div>
-            ${Drive.botoesHtml(it.outra.titulo)}
+            ${it.outra.drive_file_id ? Drive.botoesHtml(it.outra.titulo) : (it.outra.link_oficial ? `<div class="acoes"><a class="btn btn-sm btn-primary" href="${Utils.esc(it.outra.link_oficial)}" target="_blank" rel="noopener" title="Link oficial"><i class="bi bi-box-arrow-up-right"></i></a></div>` : '')}
           </li>`).join('')}</ul>` : Utils.vazio('Sem vínculos.', 'Use “Editar vínculos” para ligar esta legislação a outras.')}`,
       rodape: `
         <button type="button" class="btn btn-light me-auto" id="vinc-editar">Editar vínculos</button>
@@ -187,6 +187,8 @@ const Legislacoes = (() => {
           <label class="form-label" for="fg-tema">Tema</label>
           <input id="fg-tema" name="tema" class="form-control mb-3" list="temas-leg" value="${Utils.esc(l?.tema)}" placeholder="Ex.: Calendário escolar">
           <datalist id="temas-leg">${valores('tema').map(t => `<option value="${Utils.esc(t)}">`).join('')}</datalist>
+          <label class="form-label" for="fg-link">Link oficial (opcional)</label>
+          <input id="fg-link" name="link_oficial" type="url" class="form-control mb-3" value="${Utils.esc(l?.link_oficial)}" placeholder="https://…">
           <label class="form-label" for="fg-ementa">Ementa</label>
           <textarea id="fg-ementa" name="ementa" class="form-control" rows="3">${Utils.esc(l?.ementa)}</textarea>
         </form>
@@ -194,7 +196,7 @@ const Legislacoes = (() => {
       aoSalvar: async root => {
         const form = root.querySelector('#f-leg');
         const arquivo = form.arquivo.files[0];
-        if (novo && !arquivo) { Utils.toast('Escolha o arquivo.', 'erro'); return false; }
+        if (novo && !arquivo && !form.link_oficial.value.trim()) { Utils.toast('Escolha o arquivo ou informe o link oficial.', 'erro'); return false; }
         if (!form.titulo.value.trim()) { form.titulo.focus(); Utils.toast('Informe o título.', 'erro'); return false; }
         const tipo = form.tipo.value.trim() || 'Outro';
         const dados = {
@@ -202,7 +204,8 @@ const Legislacoes = (() => {
           numero: form.numero.value.trim() || null,
           ano: form.ano.value ? Number(form.ano.value) : null,
           tema: form.tema.value.trim() || null,
-          ementa: form.ementa.value.trim() || null
+          ementa: form.ementa.value.trim() || null,
+          link_oficial: form.link_oficial.value.trim() || null
         };
         let enviado = null;
         if (arquivo) {
@@ -225,7 +228,7 @@ const Legislacoes = (() => {
       aoExcluir: novo ? null : async () => {
         const { error } = await Db.client.from('legislacoes').delete().eq('id', l.id);
         if (error) throw error;
-        Drive.excluir(l.drive_file_id).catch(() => Utils.toast('Registro excluído, mas o arquivo ficou no Drive.', 'erro'));
+        if (l.drive_file_id) Drive.excluir(l.drive_file_id).catch(() => Utils.toast('Registro excluído, mas o arquivo ficou no Drive.', 'erro'));
         Utils.toast('Legislação excluída.');
         mudou = false;
         aoMudar();
