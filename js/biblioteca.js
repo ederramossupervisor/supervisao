@@ -2,6 +2,7 @@ const Biblioteca = (() => {
   const ABAS = {
     links:       { rotulo: 'Links',        modulo: Links },
     edocs:       { rotulo: 'E-Docs',       modulo: Edocs },
+    gerados:     { rotulo: 'Gerados',      modulo: Gerados },
     legislacoes: { rotulo: 'Legislações',  modulo: Legislacoes },
     atos:        { rotulo: 'Atos das escolas', modulo: Atos },
     renovacoes:  { rotulo: 'Renovações',   modulo: Renovacoes },
