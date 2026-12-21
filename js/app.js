@@ -53,8 +53,14 @@ const App = (() => {
          <i class="bi bi-three-dots"></i><span>Mais</span></button>`;
     document.getElementById('menu-mais-itens').innerHTML = NO_MAIS.map(id => {
       const r = ROTAS[id];
-      return `<a href="#${id}" data-rota="${id}" data-bs-dismiss="offcanvas"><i class="bi ${r.icone}"></i><span>${r.rotulo}</span></a>`;
+      // Sem data-bs-dismiss: o Bootstrap cancela o clique de links com esse
+      // atributo (preventDefault) e o item fecharia a folha sem navegar.
+      return `<a href="#${id}" data-rota="${id}"><i class="bi ${r.icone}"></i><span>${r.rotulo}</span></a>`;
     }).join('');
+    // Fecha a folha ao escolher um item, sem impedir a navegação pelo hash
+    document.querySelectorAll('#menu-mais-itens a').forEach(a =>
+      a.addEventListener('click', () =>
+        bootstrap.Offcanvas.getOrCreateInstance(document.getElementById('menu-mais')).hide()));
   };
 
   const render = async () => {
