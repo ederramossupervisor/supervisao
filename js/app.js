@@ -40,19 +40,33 @@ const App = (() => {
     `<option value="">${Utils.esc(vazio)}</option>` +
     escolas.map(e => `<option value="${e.id}" ${e.id === selecionada ? 'selected' : ''}>${Utils.esc(e.nome)}</option>`).join('');
 
+  // No celular a barra inferior mostra só os principais; o resto vai para o menu "Mais".
+  // No computador a lateral mostra todos os itens de navegação, como antes.
+  const PRINCIPAIS = ['hoje', 'escolas', 'calendario', 'biblioteca'];
+  const NO_MAIS = ['tarefas', 'agenda', 'notas', 'pareceres', 'busca', 'cadeja', 'roteiro', 'circuito', 'lembretes', 'conta'];
+
   const desenharNav = () => {
-    document.getElementById('nav').innerHTML = Object.entries(ROTAS).filter(([, r]) => r.nav !== false).map(([id, r]) =>
-      `<a href="#${id}" data-rota="${id}"><i class="bi ${r.icone}"></i><span>${r.rotulo}</span></a>`).join('');
+    document.getElementById('nav').innerHTML =
+      Object.entries(ROTAS).filter(([, r]) => r.nav !== false).map(([id, r]) =>
+        `<a href="#${id}" data-rota="${id}" class="${PRINCIPAIS.includes(id) ? 'nav-principal' : 'nav-secundario'}"><i class="bi ${r.icone}"></i><span>${r.rotulo}</span></a>`).join('') +
+      `<button type="button" id="nav-mais" class="nav-mais" data-bs-toggle="offcanvas" data-bs-target="#menu-mais" aria-controls="menu-mais" aria-haspopup="true">
+         <i class="bi bi-three-dots"></i><span>Mais</span></button>`;
+    document.getElementById('menu-mais-itens').innerHTML = NO_MAIS.map(id => {
+      const r = ROTAS[id];
+      return `<a href="#${id}" data-rota="${id}" data-bs-dismiss="offcanvas"><i class="bi ${r.icone}"></i><span>${r.rotulo}</span></a>`;
+    }).join('');
   };
 
   const render = async () => {
     const pedido = location.hash.slice(1);
     const id = ROTAS[pedido] ? pedido : 'hoje';
-    document.querySelectorAll('#nav a').forEach(a => {
+    document.querySelectorAll('#nav a, #menu-mais-itens a').forEach(a => {
       const ativa = a.dataset.rota === id;
       a.classList.toggle('ativa', ativa);
       ativa ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current');
     });
+    // Tela aberta dentro do "Mais": o botão Mais fica marcado como ativo
+    document.getElementById('nav-mais')?.classList.toggle('ativa', NO_MAIS.includes(id));
     const view = document.getElementById('view');
     view.innerHTML = '<div class="carregando">Carregando…</div>';
     try {

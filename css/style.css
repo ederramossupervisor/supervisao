@@ -60,12 +60,13 @@ a { color: var(--accent); }
   background: var(--surface); border-top: 1px solid var(--line);
   padding-bottom: env(safe-area-inset-bottom);
 }
-#nav a {
+#nav a, #nav .nav-mais {
   flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
   height: var(--nav-h); color: var(--ink-2); text-decoration: none; font-size: .78rem;
 }
-#nav a i { font-size: 1.35rem; line-height: 1; }
-#nav a.ativa { color: var(--accent); font-weight: 700; box-shadow: inset 0 3px 0 var(--accent); }
+#nav .nav-mais { background: none; border: 0; font-family: inherit; cursor: pointer; }
+#nav a i, #nav .nav-mais i { font-size: 1.35rem; line-height: 1; }
+#nav a.ativa, #nav .nav-mais.ativa { color: var(--accent); font-weight: 700; box-shadow: inset 0 3px 0 var(--accent); }
 
 #view {
   padding: calc(var(--topo-h) + env(safe-area-inset-top) + 18px) 16px calc(var(--nav-h) + env(safe-area-inset-bottom) + 28px);
@@ -153,12 +154,6 @@ summary.secao { cursor: pointer; }
 .link-corpo:hover .item-titulo { text-decoration: underline; }
 .ementa { font-size: .9rem; color: var(--ink-2); margin-top: 6px; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .chip-tipo { background: var(--accent-soft); color: var(--accent-dark); }
-
-/* ---------- Menu com 6 itens em telas estreitas ---------- */
-@media (max-width: 420px) {
-  #nav a { font-size: .68rem; }
-  #nav a i { font-size: 1.25rem; }
-}
 
 /* ---------- Ações dos itens e visualizador ---------- */
 /* Botão de veículo solicitado (agenda) */
@@ -358,8 +353,65 @@ mark { background: #FFE9A6; color: inherit; padding: 0 1px; border-radius: 2px; 
 .pend-item { font-size: .9rem; color: var(--ink-2); padding: 2px 0 2px 26px; overflow-wrap: anywhere; }
 .pend-mais { font-style: italic; }
 
-/* Menu com 7 itens em telas estreitas */
-@media (max-width: 480px) {
-  #nav a { font-size: .62rem; }
-  #nav a i { font-size: 1.15rem; }
+/* ---------- Celular: principais embaixo, resto no menu "Mais" ---------- */
+/* Folha do menu Mais (sobe de baixo, como na calixteca) */
+.menu-mais {
+  --bs-offcanvas-height: auto; max-height: 86dvh;
+  border-radius: 16px 16px 0 0; border-top: 1px solid var(--line);
+}
+.menu-mais .offcanvas-header { padding: 14px 16px 4px; }
+.menu-mais .offcanvas-body { padding: 8px 16px calc(16px + env(safe-area-inset-bottom)); overflow-y: auto; }
+#menu-mais-itens { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+#menu-mais-itens a {
+  display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 10px 14px;
+  background: var(--paper); border: 1px solid var(--line); border-radius: 10px;
+  color: var(--ink); text-decoration: none; font-size: 1rem;
+}
+#menu-mais-itens a i { font-size: 1.3rem; color: var(--ink-2); line-height: 1; }
+#menu-mais-itens a.ativa { background: var(--accent-soft); border-color: var(--accent); color: var(--accent-dark); font-weight: 700; }
+#menu-mais-itens a.ativa i { color: var(--accent); }
+
+@media (max-width: 767.98px) {
+  /* Barra inferior: Hoje, Escolas, Calendário, Biblioteca e Mais */
+  #nav .nav-secundario { display: none; }
+  #nav a[data-rota="hoje"] { order: 1; }
+  #nav a[data-rota="escolas"] { order: 2; }
+  #nav a[data-rota="calendario"] { order: 3; }
+  #nav a[data-rota="biblioteca"] { order: 4; }
+  #nav .nav-mais { order: 5; }
+  #nav a, #nav .nav-mais { font-size: .74rem; min-height: 56px; }
+  /* Atalhos do topo que já estão no menu Mais saem da barra superior */
+  .topo .topo-secundario { display: none; }
+  .topo .btn { min-width: 44px; min-height: 44px; display: inline-flex; align-items: center; justify-content: center; }
+
+  /* Nada estoura a largura da tela */
+  body { overflow-x: clip; }
+  img, table, iframe, video { max-width: 100%; }
+  .filtros > * { max-width: 100%; }
+  .grade-notas { grid-template-columns: repeat(auto-fill, minmax(min(240px, 100%), 1fr)); }
+  .linha-config { flex-wrap: wrap; }
+  .cabecalho h1, .data-hoje { font-size: 1.3rem; }
+
+  /* Toque confortável e sem zoom automático ao focar campos */
+  .form-control, .form-select, textarea, input { font-size: 16px; }
+  .btn { min-height: 44px; display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+  .btn-discreto, .btn-nota, .btn-origem { min-height: 0; }
+  .acoes .btn, .barra-aba .btn { min-width: 44px; }
+  .abas button { min-height: 44px; }
+  .pend-cab { min-height: 44px; }
+  .item { padding: 12px; }
+  .btn-veiculo { width: 44px; height: 44px; }
+  .rep-dia span { padding: 8px 10px; }
+  .esc-op { min-height: 48px; }
+
+  /* Janelas cabem na tela, com rolagem por dentro */
+  .modal-dialog { margin: 8px; max-height: calc(100dvh - 16px); }
+  .modal-content { max-height: calc(100dvh - 16px); }
+  .modal-header .btn-close { width: 44px; height: 44px; padding: 0; }
+  .visualizador { height: 62dvh; }
+}
+
+@media (min-width: 768px) {
+  /* No computador a lateral tem todos os itens; o botão Mais não aparece */
+  #nav .nav-mais { display: none; }
 }

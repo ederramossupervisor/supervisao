@@ -46,14 +46,24 @@
       <span class="topo-nome">Supervisão</span>
       <div class="topo-acoes">
         <a href="#busca" class="btn btn-sm btn-light" aria-label="Buscar" title="Buscar em tudo: notas, pareceres, legislações, modelos, atos, E-Docs e gerados"><i class="bi bi-search"></i></a>
-        <a href="#roteiro" class="btn btn-sm btn-light" aria-label="Roteiro de visita" title="Roteiro/checklist de visita"><i class="bi bi-list-check"></i><span class="rotulo-topo"> Roteiro</span></a>
-        <a href="#circuito" class="btn btn-sm btn-light" aria-label="Circuito de Gestão" title="Circuito de Gestão"><i class="bi bi-flag"></i><span class="rotulo-topo"> Circuito</span></a>
-        <a href="#conta" class="btn btn-sm btn-light" aria-label="Minha conta" title="Minha conta, escolas e equipe"><i class="bi bi-person-circle"></i></a>
-        <a href="#lembretes" class="btn btn-sm btn-light" aria-label="Lembretes e avisos" title="Lembretes e avisos"><i class="bi bi-bell"></i></a>
+        <a href="#roteiro" class="btn btn-sm btn-light topo-secundario" aria-label="Roteiro de visita" title="Roteiro/checklist de visita"><i class="bi bi-list-check"></i><span class="rotulo-topo"> Roteiro</span></a>
+        <a href="#circuito" class="btn btn-sm btn-light topo-secundario" aria-label="Circuito de Gestão" title="Circuito de Gestão"><i class="bi bi-flag"></i><span class="rotulo-topo"> Circuito</span></a>
+        <a href="#conta" class="btn btn-sm btn-light topo-secundario" aria-label="Minha conta" title="Minha conta, escolas e equipe"><i class="bi bi-person-circle"></i></a>
+        <a href="#lembretes" class="btn btn-sm btn-light topo-secundario" aria-label="Lembretes e avisos" title="Lembretes e avisos"><i class="bi bi-bell"></i></a>
         <button id="btn-sair" class="btn btn-sm btn-light" type="button"><i class="bi bi-box-arrow-right"></i><span class="rotulo-topo"> Sair</span></button>
       </div>
     </header>
     <nav id="nav" aria-label="Principal"></nav>
+    <!-- Menu "Mais" do celular: folha de baixo para cima com os demais itens -->
+    <div class="offcanvas offcanvas-bottom menu-mais" tabindex="-1" id="menu-mais" aria-labelledby="menu-mais-titulo">
+      <div class="offcanvas-header">
+        <h2 class="offcanvas-title fs-5" id="menu-mais-titulo">Mais</h2>
+        <button type="button" class="btn-close" data-bs-dismiss="offcanvas" aria-label="Fechar"></button>
+      </div>
+      <div class="offcanvas-body">
+        <nav id="menu-mais-itens" aria-label="Mais opções"></nav>
+      </div>
+    </div>
     <main id="view" tabindex="-1"></main>
   </div>
 
