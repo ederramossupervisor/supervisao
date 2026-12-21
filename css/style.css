@@ -49,10 +49,9 @@ a { color: var(--accent); }
 /* ---------- Estrutura ---------- */
 .topo {
   position: fixed; inset: 0 0 auto 0; z-index: 20; height: calc(var(--topo-h) + env(safe-area-inset-top));
-  padding: env(safe-area-inset-top) 16px 0; display: flex; align-items: center; justify-content: space-between;
+  padding: env(safe-area-inset-top) 16px 0; display: flex; align-items: center; justify-content: flex-end;
   background: var(--ink); color: #fff;
 }
-.topo-nome { font-weight: 700; letter-spacing: .01em; }
 .topo .btn { --bs-btn-padding-y: .2rem; }
 
 #nav {
