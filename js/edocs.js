@@ -35,6 +35,7 @@ const Edocs = (() => {
       </a>
       <div class="acoes">
         <button class="btn btn-sm btn-light" data-acao="copiar" aria-label="Copiar número ${Utils.esc(d.numero)}" title="Copiar número"><i class="bi bi-clipboard"></i></button>
+        ${Utils.botaoCompartilharHtml(d.numero)}
         <button class="btn btn-sm btn-light" data-acao="editar" aria-label="Editar ${Utils.esc(d.numero)}" title="Editar"><i class="bi bi-pencil"></i></button>
       </div>
     </li>`;
@@ -127,6 +128,11 @@ const Edocs = (() => {
           try { await navigator.clipboard.writeText(d.numero); Utils.toast('Número copiado.'); }
           catch { Utils.toast('Não foi possível copiar.', 'erro'); }
         };
+        Utils.ligarCompartilhar(li, {
+          titulo: `E-Docs ${d.numero}`,
+          texto: [d.tipo, d.escolas?.nome, d.nome_arquivo].filter(Boolean).join(' — '),
+          url: d.link || ''
+        });
       });
     };
 

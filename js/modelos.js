@@ -163,7 +163,7 @@ const Modelos = (() => {
         const abrirEdicao = () => formulario(m, recarregar);
         corpo.addEventListener('click', abrirEdicao);
         corpo.addEventListener('keydown', e => { if (e.key === 'Enter') abrirEdicao(); });
-        Drive.ligarBotoes(li, m);
+        Drive.ligarBotoes(li, m, { texto: [`Modelo — ${m.categoria}`, m.descricao].filter(Boolean).join(' — ') });
       });
     };
 

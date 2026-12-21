@@ -87,14 +87,31 @@ const Drive = (() => {
 
   const mover = (id, caminho) => chamar({ acao: 'mover', id, caminho });
 
-  // Botões "Ver" e "Baixar" de um documento da lista
+  // Link de visualização do arquivo no Drive (o mesmo que "Ver" abre
+  // para Word/Excel). Compartilhar só envia este link; não altera
+  // permissão nenhuma nem torna o arquivo público.
+  const linkArquivo = id => (id ? `https://drive.google.com/file/d/${encodeURIComponent(id)}/view` : '');
+
+  // O que vai no compartilhamento de um documento: título, uma linha de
+  // identificação e o melhor link (oficial, se houver; senão o do Drive).
+  // Havendo os dois, o do Drive entra no texto.
+  const dadosCompartilhar = (reg, extra = {}) => {
+    const drive = linkArquivo(reg.drive_file_id);
+    const url = extra.url || reg.link_oficial || drive;
+    const texto = [extra.texto, url !== drive && drive ? `Arquivo: ${drive}` : '']
+      .filter(Boolean).join('\n');
+    return { titulo: extra.titulo || reg.titulo || reg.nome_arquivo || 'Documento', texto, url };
+  };
+
+  // Botões "Ver", "Baixar" e "Compartilhar" de um documento da lista
   const botoesHtml = titulo => `
     <div class="acoes">
       <button class="btn btn-sm btn-light" data-acao="ver" aria-label="Ver ${Utils.esc(titulo)}" title="Ver"><i class="bi bi-eye"></i></button>
       <button class="btn btn-sm btn-primary" data-acao="baixar" aria-label="Baixar ${Utils.esc(titulo)}" title="Baixar"><i class="bi bi-download"></i></button>
+      ${Utils.botaoCompartilharHtml(titulo)}
     </div>`;
 
-  const ligarBotoes = (li, reg) => {
+  const ligarBotoes = (li, reg, compartilharExtra) => {
     [['ver', () => ver(reg.drive_file_id, reg.mime_type, reg.nome_arquivo)],
      ['baixar', () => baixar(reg.drive_file_id, reg.nome_arquivo)]].forEach(([acao, fn]) => {
       const bt = li.querySelector(`[data-acao="${acao}"]`);
@@ -104,6 +121,7 @@ const Drive = (() => {
         try { await fn(); } catch (e) { Utils.erro(e); } finally { bt.disabled = false; }
       });
     });
+    Utils.ligarCompartilhar(li, () => dadosCompartilhar(reg, compartilharExtra));
   };
 
   const tamanho = b => {
@@ -117,5 +135,5 @@ const Drive = (() => {
     <input id="f-arquivo" name="arquivo" type="file" class="form-control mb-1" ${obrigatorio ? 'required' : ''}>
     ${atual ? `<p class="small text-secondary mb-3">Atual: ${Utils.esc(atual)}</p>` : '<div class="mb-3"></div>'}`;
 
-  return { chamar, enviar, baixar, ver, excluir, mover, tamanho, campoArquivo, botoesHtml, ligarBotoes };
+  return { chamar, enviar, baixar, ver, excluir, mover, tamanho, campoArquivo, botoesHtml, ligarBotoes, linkArquivo, dadosCompartilhar };
 })();

@@ -72,6 +72,7 @@ const Gerados = (() => {
         ${links ? `<div class="item-meta" style="margin-top:6px">${links}</div>` : ''}
       </div>
       <div class="acoes">
+        ${Utils.botaoCompartilharHtml(d.nome_arquivo || rotuloTipo(d.tipo))}
         <button class="btn btn-sm btn-light" data-acao="codigo" aria-label="Informar código do E-Docs" title="Informar código do E-Docs"><i class="bi bi-key"></i></button>
         <button class="btn btn-sm btn-light" data-acao="excluir" aria-label="Excluir registro" title="Excluir registro"><i class="bi bi-trash"></i></button>
       </div>
@@ -128,6 +129,13 @@ const Gerados = (() => {
             cache.length ? 'Ajuste a busca ou o filtro de status.' : 'Os documentos criados no gerador aparecem aqui, aguardando localização no E-Docs.');
       area.querySelectorAll('.item').forEach(li => {
         const d = cache.find(x => x.id === li.dataset.id);
+        Utils.ligarCompartilhar(li, {
+          titulo: d.nome_arquivo || rotuloTipo(d.tipo),
+          texto: [rotuloTipo(d.tipo), d.escola_nome, d.codigo_edocs ? `E-Docs ${d.codigo_edocs}` : '',
+                  linkSeguro(d.link_edocs) && linkSeguro(d.pdf_url) ? `E-Docs: ${d.link_edocs}` : '']
+            .filter(Boolean).join(' — '),
+          url: linkSeguro(d.pdf_url) || linkSeguro(d.link_edocs) || linkSeguro(d.editavel_url) || ''
+        });
         li.querySelector('[data-acao="codigo"]').onclick = () => informarCodigo(d, recarregar);
         li.querySelector('[data-acao="excluir"]').onclick = async () => {
           if (!confirm('Excluir este registro de documento gerado? Essa ação não pode ser desfeita.')) return;

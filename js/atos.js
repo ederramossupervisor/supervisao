@@ -52,7 +52,7 @@ const Atos = (() => {
         ${a.alerta ? `<div class="item-obs texto-alerta">${Utils.esc(a.alerta)}</div>` : ''}
         ${a.observacoes ? `<div class="item-obs">${Utils.esc(a.observacoes)}</div>` : ''}
       </div>
-      ${a.link_oficial ? `<div class="acoes"><a class="btn btn-sm btn-primary" href="${Utils.esc(a.link_oficial)}" target="_blank" rel="noopener" aria-label="Abrir link oficial de ${Utils.esc(a.ato)}" title="Link oficial"><i class="bi bi-box-arrow-up-right"></i></a></div>` : ''}
+      <div class="acoes">${a.link_oficial ? `<a class="btn btn-sm btn-primary" href="${Utils.esc(a.link_oficial)}" target="_blank" rel="noopener" aria-label="Abrir link oficial de ${Utils.esc(a.ato)}" title="Link oficial"><i class="bi bi-box-arrow-up-right"></i></a>` : ''}${Utils.botaoCompartilharHtml(a.ato)}</div>
     </li>`;
   };
 
@@ -177,6 +177,12 @@ const Atos = (() => {
         const corpo = li.querySelector('[data-acao="editar"]');
         corpo.addEventListener('click', () => formulario(a, recarregar));
         corpo.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target === corpo) formulario(a, recarregar); });
+        Utils.ligarCompartilhar(li, {
+          titulo: a.ato,
+          texto: [a.escola, a.municipio, a.natureza, a.modalidade, a.vencimento ? `Vencimento: ${a.vencimento}` : '']
+            .filter(Boolean).join(' — '),
+          url: a.link_oficial || ''
+        });
       });
     };
 

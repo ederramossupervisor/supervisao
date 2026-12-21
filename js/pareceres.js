@@ -162,7 +162,7 @@ const Pareceres = (() => {
         const abrirEdicao = () => formulario(p, recarregar);
         corpo.addEventListener('click', abrirEdicao);
         corpo.addEventListener('keydown', e => { if (e.key === 'Enter') abrirEdicao(); });
-        Drive.ligarBotoes(li, p);
+        Drive.ligarBotoes(li, p, { texto: [p.tema, p.escolas?.nome, Utils.fmtData(p.data_documento)].filter(Boolean).join(' — ') });
       });
     };
 

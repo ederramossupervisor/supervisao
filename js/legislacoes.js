@@ -72,7 +72,8 @@ const Legislacoes = (() => {
   };
 
   const rotuloLink = l => /ioes\.dio\.es\.gov\.br/.test(l.link_oficial || '') ? 'Abrir no Diário Oficial' : 'Abrir texto oficial';
-  const botaoLink = l => `<div class="acoes"><a class="btn btn-sm btn-primary" href="${Utils.esc(l.link_oficial)}" target="_blank" rel="noopener" aria-label="${rotuloLink(l)}: ${Utils.esc(l.titulo)}" title="${rotuloLink(l)}"><i class="bi bi-box-arrow-up-right"></i> ${rotuloLink(l)}</a></div>`;
+  const botaoLink = l => `<div class="acoes">${l.link_oficial ? `<a class="btn btn-sm btn-primary" href="${Utils.esc(l.link_oficial)}" target="_blank" rel="noopener" aria-label="${rotuloLink(l)}: ${Utils.esc(l.titulo)}" title="${rotuloLink(l)}"><i class="bi bi-box-arrow-up-right"></i> ${rotuloLink(l)}</a>` : ''}${Utils.botaoCompartilharHtml(l.titulo)}</div>`;
+  const compartilharDe = l => ({ texto: [identificacao(l), l.tema, l.ementa].filter(Boolean).join(' — ') });
   const itemHtml = l => {
     const sit = situacao(l.id);
     const n = vinculosDe(l.id).length;
@@ -89,7 +90,7 @@ const Legislacoes = (() => {
         </div>
         ${l.ementa ? `<div class="ementa">${Utils.esc(l.ementa)}</div>` : ''}
       </div>
-      ${l.drive_file_id ? Drive.botoesHtml(l.titulo) : (l.link_oficial ? botaoLink(l) : '')}
+      ${l.drive_file_id ? Drive.botoesHtml(l.titulo) : botaoLink(l)}
     </li>`;
   };
 
@@ -107,13 +108,16 @@ const Legislacoes = (() => {
               <div class="item-titulo">${Utils.esc(it.outra.titulo)}</div>
               <div class="item-meta"><span class="chip chip-tipo">${Utils.esc(identificacao(it.outra))}</span></div>
             </div>
-            ${it.outra.drive_file_id ? Drive.botoesHtml(it.outra.titulo) : (it.outra.link_oficial ? botaoLink(it.outra) : '')}
+            ${it.outra.drive_file_id ? Drive.botoesHtml(it.outra.titulo) : botaoLink(it.outra)}
           </li>`).join('')}</ul>` : Utils.vazio('Sem vínculos.', 'Use “Editar vínculos” para ligar esta legislação a outras.')}`,
       rodape: `
         <button type="button" class="btn btn-light me-auto" id="vinc-editar">Editar vínculos</button>
         <button type="button" class="btn btn-primary" data-bs-dismiss="modal">Fechar</button>`
     });
-    el.querySelectorAll('#vinc-lista .item').forEach(li => Drive.ligarBotoes(li, itens[Number(li.dataset.i)].outra));
+    el.querySelectorAll('#vinc-lista .item').forEach(li => {
+      const outra = itens[Number(li.dataset.i)].outra;
+      Drive.ligarBotoes(li, outra, compartilharDe(outra));
+    });
     el.querySelector('#vinc-editar').onclick = () => formulario(l, aoMudar);
   };
 
@@ -311,7 +315,7 @@ const Legislacoes = (() => {
           else abrirEdicao();
         });
         corpo.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target === corpo) abrirEdicao(); });
-        Drive.ligarBotoes(li, l);
+        Drive.ligarBotoes(li, l, compartilharDe(l));
       });
     };
 

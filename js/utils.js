@@ -70,7 +70,7 @@ const Utils = (() => {
     toast(e?.message || 'Algo deu errado.', 'erro');
   };
 
-  const copiar = async texto => {
+  const copiar = async (texto, mensagem = 'Copiado.') => {
     try {
       await navigator.clipboard.writeText(texto);
     } catch (_) {
@@ -83,8 +83,38 @@ const Utils = (() => {
       t.remove();
       if (!ok) { toast('Não foi possível copiar.', 'erro'); return false; }
     }
-    toast('Copiado.');
+    toast(mensagem);
     return true;
+  };
+
+  // Compartilhar um item da Biblioteca: no celular abre a folha nativa
+  // (WhatsApp, e-mail…); sem Web Share API, copia título + link.
+  // Só envia o link que já existe — não mexe em permissão de arquivo nenhum.
+  const compartilhar = async ({ titulo, texto, url } = {}) => {
+    const link = /^https?:\/\//i.test(url || '') ? url : '';
+    const linhas = [titulo, texto, link].map(s => String(s ?? '').trim()).filter(Boolean);
+    const completo = [...new Set(linhas)].join('\n');
+    if (navigator.share) {
+      const dados = { title: titulo || 'Supervisão', text: texto || titulo || '' };
+      if (link) dados.url = link;
+      if (!navigator.canShare || navigator.canShare(dados)) {
+        try { await navigator.share(dados); return true; }
+        catch (e) { if (e?.name === 'AbortError') return false; }
+      }
+    }
+    return copiar(completo, link ? 'Link copiado.' : 'Copiado.');
+  };
+
+  const botaoCompartilharHtml = titulo =>
+    `<button type="button" class="btn btn-sm btn-light" data-acao="compartilhar" aria-label="Compartilhar ${esc(titulo)}" title="Compartilhar"><i class="bi bi-share"></i></button>`;
+
+  const ligarCompartilhar = (raiz, dados) => {
+    const bt = raiz.querySelector('[data-acao="compartilhar"]');
+    if (!bt) return;
+    bt.addEventListener('click', e => {
+      e.stopPropagation();
+      compartilhar(typeof dados === 'function' ? dados() : dados);
+    });
   };
 
   const vazio = (titulo, texto = '') =>
@@ -135,7 +165,8 @@ const Utils = (() => {
   return {
     arrastar, arrastarNaJanela, receberArquivo,
     DIAS_CURTOS, MESES_CURTOS, MESES, DIAS, esc, linkificar, badgeLink, links, hojeISO, paraISO, paraData, fmtData, fmtHora, horaInput,
-    escolaCurta, dataRelativa, dataLonga, toast, erro, vazio, copiar
+    escolaCurta, dataRelativa, dataLonga, toast, erro, vazio, copiar,
+    compartilhar, botaoCompartilharHtml, ligarCompartilhar
   };
 })();
 
