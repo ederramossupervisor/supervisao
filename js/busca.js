@@ -1,4 +1,5 @@
-// Busca única: notas, pareceres, legislações e modelos
+// Busca única: notas, pareceres, legislações, modelos, atos das escolas,
+// registros do E-Docs e documentos gerados
 const Busca = (() => {
   const VALIDADE_MS = 60000;      // reaproveita os dados carregados por 1 minuto
   const POR_GRUPO = 8;            // resultados mostrados por grupo, antes de "ver todos"
@@ -31,6 +32,18 @@ const Busca = (() => {
     {
       id: 'modelos', rotulo: 'Modelos', icone: 'bi-files',
       campos: m => ({ titulo: m.titulo, corpo: m.descricao, extra: `${m.categoria} ${m.nome_arquivo}` })
+    },
+    {
+      id: 'atos', rotulo: 'Atos das escolas', icone: 'bi-award',
+      campos: a => ({ titulo: a.ato, corpo: a.observacoes, extra: `${a.escola} ${a.municipio ?? ''} ${a.natureza ?? ''} ${a.modalidade ?? ''} ${a.alerta ?? ''}` })
+    },
+    {
+      id: 'edocs', rotulo: 'E-Docs', icone: 'bi-archive',
+      campos: e => ({ titulo: e.nome_arquivo || `${e.tipo} ${e.numero}`, corpo: '', extra: `${e.tipo} ${e.numero} ${e.escolas?.nome ?? ''}` })
+    },
+    {
+      id: 'gerados', rotulo: 'Gerados', icone: 'bi-file-earmark-arrow-up',
+      campos: g => ({ titulo: g.nome_arquivo || `${g.tipo} — ${g.escola_nome}`, corpo: '', extra: `${g.tipo} ${g.escola_nome} ${g.codigo_edocs ?? ''} ${g.status_edocs}` })
     }
   ];
 
@@ -40,10 +53,13 @@ const Busca = (() => {
       Db.client.from('notas').select(Notas.SELECAO).order('updated_at', { ascending: false }),
       Db.client.from('pareceres').select('*, escolas(nome)').order('data_documento', { ascending: false }),
       Db.client.from('legislacoes').select('*').order('ano', { ascending: false, nullsFirst: false }),
-      Db.client.from('modelos').select('*').order('titulo')
+      Db.client.from('modelos').select('*').order('titulo'),
+      Db.client.from('atos_autorizativos').select('*').order('escola'),
+      Db.client.from('edocs').select('*, escolas(nome)').order('created_at', { ascending: false }),
+      Db.client.from('documentos_gerados').select('*').order('gerado_em', { ascending: false })
     ]);
     respostas.forEach(r => { if (r.error) throw r.error; });
-    dados = { notas: respostas[0].data, pareceres: respostas[1].data, legislacoes: respostas[2].data, modelos: respostas[3].data };
+    dados = { notas: respostas[0].data, pareceres: respostas[1].data, legislacoes: respostas[2].data, modelos: respostas[3].data, atos: respostas[4].data, edocs: respostas[5].data, gerados: respostas[6].data };
     carregadoEm = Date.now();
     return dados;
   };
@@ -123,7 +139,10 @@ const Busca = (() => {
     const meta = {
       pareceres: `<span class="chip chip-tipo">${Utils.esc(reg.tema)}</span><span>${Utils.esc(Utils.escolaCurta(reg.escolas?.nome))}</span><span>${Utils.fmtData(reg.data_documento)}</span>`,
       legislacoes: `<span class="chip chip-tipo">${Utils.esc(`${reg.tipo}${reg.numero ? ` nº ${reg.numero}` : ''}${reg.ano ? `/${reg.ano}` : ''}`)}</span>${reg.tema ? `<span>${Utils.esc(reg.tema)}</span>` : ''}`,
-      modelos: `<span class="chip chip-tipo">${Utils.esc(reg.categoria)}</span><span>${Utils.esc(reg.nome_arquivo)}</span>`
+      modelos: `<span class="chip chip-tipo">${Utils.esc(reg.categoria)}</span><span>${Utils.esc(reg.nome_arquivo)}</span>`,
+      atos: `<span class="chip chip-tipo">${Utils.esc(Utils.escolaCurta(reg.escola))}</span>${reg.modalidade ? `<span>${Utils.esc(reg.modalidade)}</span>` : ''}${reg.vencimento ? `<span>Vencimento: ${Utils.esc(reg.vencimento)}</span>` : ''}`,
+      edocs: `<span class="chip chip-tipo">${Utils.esc(reg.tipo)}</span><span>${Utils.esc(reg.numero)}</span>${reg.escolas ? `<span>${Utils.esc(Utils.escolaCurta(reg.escolas.nome))}</span>` : ''}`,
+      gerados: `<span class="chip chip-tipo">${Utils.esc(reg.tipo)}</span><span>${Utils.esc(Utils.escolaCurta(reg.escola_nome))}</span><span>${reg.status_edocs === 'encontrado' ? `E-Docs ${Utils.esc(reg.codigo_edocs ?? '')}` : reg.status_edocs === 'aguardando' ? 'Aguardando E-Docs' : 'Não localizado no E-Docs'}</span>`
     }[g.id];
     return `
       <li class="item resultado" data-g="${g.id}" data-id="${reg.id}">
@@ -132,7 +151,7 @@ const Busca = (() => {
           <div class="item-meta">${meta}</div>
           ${resumo}
         </div>
-        ${Drive.botoesHtml(reg.titulo)}
+        ${['pareceres', 'legislacoes', 'modelos'].includes(g.id) ? Drive.botoesHtml(reg.titulo) : ''}
       </li>`;
   };
 
@@ -141,7 +160,7 @@ const Busca = (() => {
       <div class="cabecalho"><h1>Buscar</h1></div>
       <div class="busca-campo">
         <i class="bi bi-search" aria-hidden="true"></i>
-        <input id="busca-q" type="search" class="form-control" placeholder="Notas, pareceres, legislações e modelos" autocomplete="off" aria-label="Buscar em notas, pareceres, legislações e modelos" value="${Utils.esc(consulta)}">
+        <input id="busca-q" type="search" class="form-control" placeholder="Notas, pareceres, legislações, modelos, atos, E-Docs e gerados" autocomplete="off" aria-label="Buscar em tudo" value="${Utils.esc(consulta)}">
       </div>
       <div id="busca-corpo"><div class="carregando">Carregando…</div></div>`;
 
@@ -163,7 +182,7 @@ const Busca = (() => {
       const termos = dobrar(consulta).split(/\s+/).filter(Boolean);
       if (consulta.trim().length < 2) {
         corpo.innerHTML = Utils.vazio('Digite pelo menos 2 letras.',
-          `Procura em ${base.notas.length} notas, ${base.pareceres.length} pareceres, ${base.legislacoes.length} legislações e ${base.modelos.length} modelos.`);
+          `Procura em ${base.notas.length} notas, ${base.pareceres.length} pareceres, ${base.legislacoes.length} legislações, ${base.modelos.length} modelos, ${base.atos.length} atos, ${base.edocs.length} registros do E-Docs e ${base.gerados.length} documentos gerados.`);
         return;
       }
       const achados = buscar(base, termos);
@@ -197,11 +216,13 @@ const Busca = (() => {
         const corpoItem = li.querySelector('.item-corpo');
         const abrir = () => {
           if (grupo === 'notas') Notas.abrir(reg, recarregarDados);
+          else if (grupo === 'pareceres') location.hash = '#pareceres';
+          else if (['legislacoes', 'modelos', 'atos', 'edocs', 'gerados'].includes(grupo)) Biblioteca.abrir(grupo);
           else Drive.ver(reg.drive_file_id, reg.mime_type, reg.nome_arquivo).catch(Utils.erro);
         };
         corpoItem.addEventListener('click', abrir);
         corpoItem.addEventListener('keydown', e => { if (e.key === 'Enter') abrir(); });
-        if (grupo !== 'notas') Drive.ligarBotoes(li, reg);
+        if (['pareceres', 'legislacoes', 'modelos'].includes(grupo)) Drive.ligarBotoes(li, reg);
       });
     };
 

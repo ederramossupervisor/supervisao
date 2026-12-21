@@ -5,6 +5,8 @@ const App = (() => {
     agenda:  { rotulo: 'Agenda',  icone: 'bi-calendar-event', modulo: Agenda },
     notas:   { rotulo: 'Notas',   icone: 'bi-journal-text',  modulo: Notas },
     biblioteca: { rotulo: 'Biblioteca', icone: 'bi-folder2-open', modulo: Biblioteca },
+    escolas: { rotulo: 'Escolas', icone: 'bi-buildings', modulo: Escolas },
+    calendario: { rotulo: 'Calendário', icone: 'bi-calendar3', modulo: Calendario },
     pareceres: { rotulo: 'Pareceres', icone: 'bi-file-earmark-text', modulo: Pareceres },
     circuito: { rotulo: 'Circuito', icone: 'bi-flag', modulo: Circuito, nav: false },
     conta: { rotulo: 'Conta', icone: 'bi-person-circle', modulo: Conta, nav: false },

@@ -345,3 +345,21 @@ mark { background: #FFE9A6; color: inherit; padding: 0 1px; border-radius: 2px; 
 .msg-resposta { border-left-color: var(--ok); background: var(--ok-soft); }
 .msg-enviado { border-left-color: var(--accent); }
 .msg-texto { white-space: pre-wrap; overflow-wrap: anywhere; font-size: .92rem; }
+
+
+/* ---------- Painel de pendências (tela Hoje) ---------- */
+.pend-painel { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; margin-bottom: 16px; }
+.pend-painel .pend-titulo { margin: 0 0 8px; }
+.pend-ok { color: var(--ok); font-weight: 700; }
+.pend-bloco { border-top: 1px solid var(--line); padding: 8px 0 4px; }
+.pend-bloco:first-of-type { border-top: 0; }
+.pend-cab { display: flex; justify-content: space-between; align-items: center; gap: 12px; width: 100%; background: none; border: 0; padding: 2px 0; color: var(--ink); font-weight: 700; text-align: left; cursor: pointer; }
+.pend-cab:hover { color: var(--accent); }
+.pend-item { font-size: .9rem; color: var(--ink-2); padding: 2px 0 2px 26px; overflow-wrap: anywhere; }
+.pend-mais { font-style: italic; }
+
+/* Menu com 7 itens em telas estreitas */
+@media (max-width: 480px) {
+  #nav a { font-size: .62rem; }
+  #nav a i { font-size: 1.15rem; }
+}

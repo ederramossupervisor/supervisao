@@ -49,10 +49,11 @@ const Hoje = (() => {
 
     const semVeiculo = ag.data.filter(a => Agenda.precisaVeiculo(a) && !a.veiculo_solicitado).length;
 
-    const [avisoCircuito, notas, avisoNotif] = await Promise.all([
+    const [avisoCircuito, notas, avisoNotif, painel] = await Promise.all([
       Circuito.aviso().catch(e => { console.error(e); return ''; }),
       situacaoNotas(hoje, ag.data.filter(a => a.data === hoje)),
-      Notificacoes.aviso().catch(() => '')
+      Notificacoes.aviso().catch(() => ''),
+      Pendencias.html().catch(e => { console.error(e); return ''; })
     ]);
 
     // Só as visitas de hoje mostram se já têm nota
@@ -71,6 +72,7 @@ const Hoje = (() => {
       ${avisoNotif}
       ${avisoCircuito}
       ${avisoEnvio}
+      ${painel}
 
       <h2 class="secao">Próximas visitas</h2>
       ${ag.data.length ? `<ul class="lista">${ag.data.map(a => Agenda.itemHtml(a, { temNota: temNota(a) })).join('')}</ul>` : Utils.vazio('Nenhuma visita agendada.')}
@@ -107,6 +109,7 @@ const Hoje = (() => {
     Agenda.ligarTarefas(view, visitas, recarregar);
     Roteiro.ligarVisitas(view, visitas);
     Tarefas.ligar(view.querySelector('#hoje-tarefas'), ta.data, recarregar);
+    Pendencias.ligar(view);
   };
 
   return { render };

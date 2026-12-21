@@ -25,5 +25,12 @@ const Biblioteca = (() => {
     await ABAS[aba].modulo.render(view.querySelector('#aba-conteudo'));
   };
 
-  return { render };
+  // Abre a Biblioteca já numa aba (usado pelo painel de pendências e pela busca)
+  const abrir = nome => {
+    if (ABAS[nome]) aba = nome;
+    if (location.hash === '#biblioteca') App.recarregar();
+    else location.hash = '#biblioteca';
+  };
+
+  return { render, abrir };
 })();
