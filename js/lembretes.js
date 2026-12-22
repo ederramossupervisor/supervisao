@@ -74,7 +74,9 @@ const Lembretes = (() => {
 
   const TEXTO_ESTADO = {
     'nao-suportado': 'Este navegador não oferece notificações. No Android use o Chrome; no computador, Chrome ou Edge.',
-    'bloqueado': 'As notificações estão bloqueadas para este site. Libere no cadeado ao lado do endereço e volte aqui.',
+    'bloqueado': 'As notificações estão bloqueadas para este site no navegador. Libere no cadeado ao lado do endereço e volte aqui.',
+    'sem-permissao': 'A permissão de notificações não está concedida neste aparelho. Toque em “Ativar notificações” para conceder.',
+    'verificando': 'Verificando as notificações neste aparelho…',
     'ativo': 'Ativadas neste aparelho.',
     'inativo': 'Desativadas neste aparelho.'
   };
@@ -84,11 +86,14 @@ const Lembretes = (() => {
       .map(n => `<option value="${n}" ${n === atual ? 'selected' : ''}>${sufixo(n)}</option>`).join('');
 
   const render = async view => {
-    const [cfgR, lemR, est] = await Promise.all([
+    const [cfgR, lemR, notif] = await Promise.all([
       Db.client.from('config_notificacoes').select('*').single(),
       Db.client.from('lembretes').select('*').order('data_hora', { ascending: true }),
-      Notificacoes.estado()
+      // Aguarda a recuperação automática da inscrição (com limite) para não
+      // mostrar "desativadas" enquanto ela ainda está rodando.
+      Notificacoes.estadoAposSincronizar()
     ]);
+    const est = notif.estado;
     if (cfgR.error) throw cfgR.error;
     if (lemR.error) throw lemR.error;
     const cfg = cfgR.data;
@@ -101,8 +106,9 @@ const Lembretes = (() => {
       <section class="cartao">
         <h2 class="secao">Notificações neste aparelho</h2>
         <p class="mb-2 ${est === 'ativo' ? 'texto-ok' : ''}">${TEXTO_ESTADO[est]}</p>
+        ${notif.erro ? `<p class="small texto-alerta">Não consegui reativar automaticamente neste aparelho (${Utils.esc(notif.erro)}). Toque em “Ativar notificações” para tentar manualmente.</p>` : ''}
         <div class="d-flex gap-2 flex-wrap">
-          ${est === 'inativo' ? '<button class="btn btn-primary" id="np-ativar"><i class="bi bi-bell"></i> Ativar notificações</button>' : ''}
+          ${est === 'inativo' || est === 'sem-permissao' ? '<button class="btn btn-primary" id="np-ativar"><i class="bi bi-bell"></i> Ativar notificações</button>' : ''}
           ${est === 'ativo' ? '<button class="btn btn-outline-primary" id="np-testar"><i class="bi bi-send"></i> Enviar teste</button><button class="btn btn-light" id="np-desativar">Desativar</button>' : ''}
         </div>
       </section>
@@ -174,6 +180,14 @@ const Lembretes = (() => {
       ${enviados.length ? `<details class="mt-3"><summary class="secao">Enviados recentemente <span class="contagem">${enviados.length}</span></summary><ul class="lista">${enviados.map(itemHtml).join('')}</ul></details>` : ''}`;
 
     const recarregar = () => render(view);
+
+    // Recuperação ainda rodando além do limite: redesenha com o resultado
+    // final quando ela terminar, se ele continuar nesta tela.
+    if (notif.pendente) {
+      Notificacoes.sincronizar().then(() => {
+        if (location.hash === '#lembretes' && view.isConnected) recarregar();
+      });
+    }
 
     // Aparelho
     const executar = (id, fn, msgOk) => {

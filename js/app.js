@@ -110,9 +110,12 @@ const App = (() => {
       mostrar(true);
       desenharNav();
       try { await carregarEscolas(); } catch (e) { Utils.erro(e); }
+      // Recupera a inscrição de notificações antes de desenhar: Hoje e
+      // Lembretes aguardam essa sincronização (com limite) para não
+      // mostrarem "desativadas" enquanto ela ainda está rodando.
+      Notificacoes.sincronizar();
       render();
       enviarPendentes();
-      Notificacoes.sincronizar().catch(console.error);
     } else if (!s) {
       logado = false;
       Conta.limpar();
