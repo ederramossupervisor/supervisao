@@ -7,9 +7,12 @@ const Pendencias = (() => {
 
   const dias = iso => Renovacoes.diasAte(Utils.paraData(iso));
 
-  const bloco = (icone, titulo, total, itens, acao) => {
-    if (!total) return '';
-    return `
+  // Cada fonte devolve { html, total, urgente }: a tela Hoje usa o total
+  // no contador/resumo e o urgente (ato vencido ou tarefa atrasada) para
+  // o selo e para nascer com o bloco aberto.
+  const bloco = (icone, titulo, total, itens, acao, urgente = false) => {
+    if (!total) return { html: '', total: 0, urgente: false };
+    return { total, urgente, html: `
       <div class="pend-bloco">
         <button type="button" class="pend-cab" data-pend="${acao}">
           <span><i class="bi ${icone}"></i> ${titulo}</span>
@@ -17,7 +20,7 @@ const Pendencias = (() => {
         </button>
         ${itens.slice(0, MAX_ITENS).map(i => `<div class="pend-item">${i}</div>`).join('')}
         ${total > MAX_ITENS ? `<div class="pend-item pend-mais">e mais ${total - MAX_ITENS}…</div>` : ''}
-      </div>`;
+      </div>` };
   };
 
   const atos = async () => {
@@ -32,7 +35,7 @@ const Pendencias = (() => {
     return bloco('bi-award', 'Atos vencidos ou vencendo em 12 meses', itens.length,
       itens.map(({ a, venc, d }) =>
         `<strong>${Utils.esc(Utils.escolaCurta(a.escola))}</strong> — ${Utils.esc(a.modalidade ?? a.ato)}: ${d < 0 ? `<span class="texto-alerta">vencido há ${-d} dias</span>` : `vence em ${d} dias`} (${Utils.fmtData(Utils.paraISO(venc.data))}${venc.estimado ? ', estimado' : ''})`),
-      'atos');
+      'atos', itens.some(x => x.d < 0));
   };
 
   const renovacoes = async () => {
@@ -88,7 +91,7 @@ const Pendencias = (() => {
       ...vencidas.slice(0, 3).map(t => `<span class="texto-alerta">Vencida em ${Utils.fmtData(t.prazo)}</span> — ${Utils.esc(t.titulo)}`),
       ...deHoje.slice(0, 2).map(t => `Hoje — ${Utils.esc(t.titulo)}`)
     ];
-    return bloco('bi-check2-square', `Tarefas vencidas ou de hoje`, data.length, itens, 'tarefas');
+    return bloco('bi-check2-square', `Tarefas vencidas ou de hoje`, data.length, itens, 'tarefas', vencidas.length > 0);
   };
 
   const visitas = async () => {
@@ -113,18 +116,19 @@ const Pendencias = (() => {
     agenda: () => { location.hash = '#agenda'; }
   };
 
-  // HTML do painel; '' quando nada pendente (a tela mostra o estado tranquilo)
-  const html = async () => {
+  // Conteúdo do painel + total + urgência, para o bloco da tela Hoje.
+  const dados = async () => {
+    const vazio = { html: '', total: 0, urgente: false };
     const partes = await Promise.all([atos, renovacoes, gerados, cadeja, tarefas, visitas]
-      .map(fn => fn().catch(e => { console.error(e); return ''; })));
-    const blocos = partes.filter(Boolean);
+      .map(fn => fn().catch(e => { console.error(e); return vazio; })));
+    const blocos = partes.filter(x => x.html);
+    const total = partes.reduce((soma, x) => soma + x.total, 0);
+    const urgente = partes.some(x => x.urgente);
     if (!blocos.length) {
-      return `<div class="pend-painel pend-ok"><i class="bi bi-check-circle"></i> Nada pendente por aqui: sem atos vencendo, documentos aguardando, demandas CadEJA ou tarefas vencidas.</div>`;
+      return { total: 0, urgente: false,
+        html: `<p class="pend-ok"><i class="bi bi-check-circle"></i> Nada pendente por aqui: sem atos vencendo, documentos aguardando, demandas CadEJA ou tarefas vencidas.</p>` };
     }
-    return `<section class="pend-painel" aria-label="Painel de pendências">
-      <h2 class="secao pend-titulo"><i class="bi bi-exclamation-circle"></i> Pendências</h2>
-      ${blocos.join('')}
-    </section>`;
+    return { total, urgente, html: blocos.map(x => x.html).join('') };
   };
 
   const ligar = raiz => {
@@ -133,5 +137,5 @@ const Pendencias = (() => {
     });
   };
 
-  return { html, ligar };
+  return { dados, ligar };
 })();

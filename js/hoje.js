@@ -2,6 +2,7 @@ const Hoje = (() => {
   let temporizador = null; // reabre a lista quando a próxima visita de hoje terminar
   const JANELA_SEM_NOTA_DIAS = 14;   // só avisa de visitas sem nota dos últimos 14 dias
   const MAX_SEM_NOTA = 5;
+  const CHAVE_BLOCO = 'hoje-bloco-aberto';
 
   // Notas das visitas: quais já existem, quais ficaram para trás e quantas aguardam envio.
   // Se algo falhar, a tela Hoje continua funcionando sem esses avisos.
@@ -25,6 +26,77 @@ const Hoje = (() => {
     }
   };
 
+  // Próximos marcos do calendário escolar (bloco próprio na Hoje).
+  const proximosMarcos = async hoje => {
+    try {
+      const { data, error } = await Db.client.from('calendario_marcos')
+        .select('titulo, data_inicio, data_fim, modalidade, confirmado')
+        .order('data_inicio').order('titulo').limit(60);
+      if (error) throw error;
+      return data.filter(m => (m.data_fim ?? m.data_inicio) >= hoje).slice(0, 5);
+    } catch (e) {
+      console.error(e);
+      return [];
+    }
+  };
+
+  const marcoHtml = m => {
+    const periodo = !m.data_fim || m.data_fim === m.data_inicio
+      ? Utils.fmtData(m.data_inicio)
+      : `${Utils.fmtData(m.data_inicio)} a ${Utils.fmtData(m.data_fim)}`;
+    return `<a class="hoje-linha" href="#calendario">
+      <span class="hoje-linha-titulo">${Utils.esc(m.titulo)}${m.confirmado ? '' : ' <span class="chip chip-alerta">a confirmar</span>'}</span>
+      <span class="hoje-linha-meta">${periodo}</span>
+    </a>`;
+  };
+
+  // Um bloco expansível: cabeçalho tocável (ícone, título, contador, seta)
+  // e corpo que abre/fecha no lugar. Um aberto por vez.
+  const blocoHtml = (id, icone, titulo, contador, corpo, { urgente = false } = {}) => `
+    <section class="hoje-bloco" data-bloco="${id}">
+      <button type="button" class="hoje-bloco-cab" data-bloco-cab="${id}"
+        aria-expanded="false" aria-controls="hoje-bloco-${id}">
+        <span class="hoje-bloco-nome"><i class="bi ${icone}"></i> ${titulo}
+          ${urgente ? '<span class="chip chip-alerta">urgente</span>' : ''}</span>
+        <span class="hoje-bloco-lado">
+          <span class="chip${contador ? ' chip-alerta' : ''}">${contador}</span>
+          <i class="bi bi-chevron-down hoje-bloco-seta" aria-hidden="true"></i>
+        </span>
+      </button>
+      <div class="hoje-bloco-corpo" id="hoje-bloco-${id}" hidden>${corpo}</div>
+    </section>`;
+
+  // Qual bloco nasce aberto: a preferência salva manda; na primeira vez,
+  // abre o urgente (ato vencido/tarefa atrasada), senão nenhum.
+  const blocoInicial = urgenteId => {
+    try {
+      const salvo = localStorage.getItem(CHAVE_BLOCO);
+      if (salvo !== null) return salvo || null;
+    } catch (e) { /* sem localStorage, vale a regra do urgente */ }
+    return urgenteId;
+  };
+
+  const ligarBlocos = (view, abertoInicial) => {
+    const secoes = [...view.querySelectorAll('[data-bloco]')];
+    const aplicar = aberto => {
+      secoes.forEach(sec => {
+        const esta = sec.dataset.bloco === aberto;
+        sec.querySelector('.hoje-bloco-cab').setAttribute('aria-expanded', String(esta));
+        sec.querySelector('.hoje-bloco-corpo').hidden = !esta;
+        sec.classList.toggle('aberto', esta);
+      });
+    };
+    aplicar(abertoInicial);
+    secoes.forEach(sec => {
+      sec.querySelector('.hoje-bloco-cab').addEventListener('click', () => {
+        const jaAberto = sec.classList.contains('aberto');
+        const aberto = jaAberto ? null : sec.dataset.bloco;
+        aplicar(aberto);
+        try { localStorage.setItem(CHAVE_BLOCO, aberto ?? ''); } catch (e) { /* preferência é opcional */ }
+      });
+    });
+  };
+
   const render = async view => {
     const hoje = Utils.hojeISO();
     const inicioDia = new Date(`${hoje}T00:00:00`);
@@ -44,16 +116,20 @@ const Hoje = (() => {
     const agoraHM = `${String(agora.getHours()).padStart(2, '0')}:${String(agora.getMinutes()).padStart(2, '0')}`;
     ag.data = ag.data.filter(a => a.data > hoje || a.hora_fim.slice(0, 5) > agoraHM).slice(0, 6);
     if (ta.error) throw ta.error;
-    ta.data = Tarefas.proximasDaSerie(ta.data).slice(0, 8);
+    const tarefasTodas = Tarefas.proximasDaSerie(ta.data);
+    ta.data = tarefasTodas.slice(0, 8);
     if (le.error) throw le.error;
 
     const semVeiculo = ag.data.filter(a => Agenda.precisaVeiculo(a) && !a.veiculo_solicitado).length;
+    const visitasHoje = ag.data.filter(a => a.data === hoje).length;
+    const tarefasAtrasadas = tarefasTodas.filter(t => t.prazo && t.prazo < hoje).length;
 
-    const [avisoCircuito, notas, avisoNotif, painel] = await Promise.all([
+    const [avisoCircuito, notas, avisoNotif, painel, marcos] = await Promise.all([
       Circuito.aviso().catch(e => { console.error(e); return ''; }),
       situacaoNotas(hoje, ag.data.filter(a => a.data === hoje)),
       Notificacoes.aviso().catch(() => ''),
-      Pendencias.html().catch(e => { console.error(e); return ''; })
+      Pendencias.dados().catch(e => { console.error(e); return { html: '', total: 0, urgente: false }; }),
+      proximosMarcos(hoje)
     ]);
 
     // Só as visitas de hoje mostram se já têm nota
@@ -64,36 +140,56 @@ const Hoje = (() => {
       ? `<p><a class="texto-alerta" href="#notas"><i class="bi bi-cloud-upload"></i> ${notas.aguardando} ${notas.aguardando > 1 ? 'notas aguardam' : 'nota aguarda'} envio</a></p>`
       : '';
 
-    view.innerHTML = `
-      <div class="cabecalho">
-        <h1 class="data-hoje">${Utils.dataLonga(new Date())}</h1>
-      </div>
+    const avisos = [avisoNotif, avisoCircuito, avisoEnvio].filter(Boolean);
+    const totalAvisos = avisos.length + le.data.length;
 
-      ${avisoNotif}
-      ${avisoCircuito}
-      ${avisoEnvio}
-      ${painel}
+    const resumo = [
+      painel.total ? `${painel.total} ${painel.total > 1 ? 'pendências' : 'pendência'}` : 'sem pendências',
+      visitasHoje ? `${visitasHoje} ${visitasHoje > 1 ? 'visitas hoje' : 'visita hoje'}` : 'nenhuma visita hoje',
+      tarefasTodas.length ? `${tarefasTodas.length} ${tarefasTodas.length > 1 ? 'tarefas' : 'tarefa'}` : 'nenhuma tarefa'
+    ].join(' · ');
 
-      <h2 class="secao">Próximas visitas</h2>
+    const corpoPendencias = painel.html || Utils.vazio('Nada pendente por aqui.');
+    const corpoVisitas = `
       ${ag.data.length ? `<ul class="lista">${ag.data.map(a => Agenda.itemHtml(a, { temNota: temNota(a) })).join('')}</ul>` : Utils.vazio('Nenhuma visita agendada.')}
       <div class="rodape-secao">
         ${semVeiculo ? `<span class="texto-alerta"><i class="bi bi-car-front"></i> ${semVeiculo} sem veículo solicitado</span>` : '<span></span>'}
         <a href="#agenda">Ver agenda</a>
       </div>
-
       ${semNota.length ? `
-        <h2 class="secao">Visitas sem nota <span class="contagem">${notas.semNota.length}</span></h2>
+        <h3 class="secao">Visitas sem nota <span class="contagem">${notas.semNota.length}</span></h3>
         <ul class="lista">${semNota.map(a => Agenda.itemHtml(a, { temNota: false, compacto: true })).join('')}</ul>
         <div class="rodape-secao">
           <span class="small text-secondary">${notas.semNota.length > MAX_SEM_NOTA ? `Mostrando ${MAX_SEM_NOTA} de ${notas.semNota.length}. ` : ''}Últimos ${JANELA_SEM_NOTA_DIAS} dias</span>
           <a href="#agenda">Ver agenda</a>
-        </div>` : ''}
-
-      ${le.data.length ? `<h2 class="secao">Lembretes de hoje</h2><ul class="lista">${le.data.map(Lembretes.itemHtml).join('')}</ul><div class="rodape-secao"><span></span><a href="#lembretes">Ver lembretes</a></div>` : ''}
-
-      <h2 class="secao">Tarefas pendentes</h2>
+        </div>` : ''}`;
+    const corpoTarefas = `
       <div id="hoje-tarefas">${ta.data.length ? `<ul class="lista">${ta.data.map(Tarefas.itemHtml).join('')}</ul>` : Utils.vazio('Tudo em dia.', 'Nenhuma tarefa pendente.')}</div>
       <div class="rodape-secao"><span></span><a href="#tarefas">Ver todas as tarefas</a></div>`;
+    const corpoAvisos = `
+      ${avisos.join('')}
+      ${le.data.length ? `<h3 class="secao">Lembretes de hoje</h3><ul class="lista">${le.data.map(Lembretes.itemHtml).join('')}</ul><div class="rodape-secao"><span></span><a href="#lembretes">Ver lembretes</a></div>` : ''}
+      ${totalAvisos ? '' : Utils.vazio('Nenhum aviso por aqui.')}`;
+    const corpoMarcos = `
+      ${marcos.length ? marcos.map(marcoHtml).join('') : Utils.vazio('Nenhum marco próximo no calendário.')}
+      <div class="rodape-secao"><span></span><a href="#calendario">Ver calendário</a></div>`;
+
+    view.innerHTML = `
+      <div class="cabecalho hoje-topo">
+        <h1 class="data-hoje">${Utils.dataLonga(new Date())}</h1>
+        <p class="hoje-resumo">${resumo}</p>
+      </div>
+
+      <div class="hoje-blocos">
+        ${blocoHtml('pendencias', 'bi-exclamation-circle', 'Pendências', painel.total, corpoPendencias, { urgente: painel.urgente })}
+        ${blocoHtml('visitas', 'bi-calendar-event', 'Visitas e agenda', ag.data.length + notas.semNota.length, corpoVisitas)}
+        ${blocoHtml('tarefas', 'bi-check2-square', 'Tarefas', tarefasTodas.length, corpoTarefas, { urgente: tarefasAtrasadas > 0 })}
+        ${blocoHtml('avisos', 'bi-bell', 'Avisos', totalAvisos, corpoAvisos)}
+        ${blocoHtml('marcos', 'bi-calendar3', 'Próximos marcos do calendário', marcos.length, corpoMarcos)}
+      </div>`;
+
+    const urgenteId = painel.urgente ? 'pendencias' : (tarefasAtrasadas ? 'tarefas' : null);
+    ligarBlocos(view, blocoInicial(urgenteId));
 
     const recarregar = () => render(view);
     clearTimeout(temporizador);
