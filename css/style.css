@@ -449,3 +449,22 @@ mark { background: #FFE9A6; color: inherit; padding: 0 1px; border-radius: 2px; 
   /* No computador, os blocos da Hoje em duas colunas */
   .hoje-blocos { grid-template-columns: 1fr 1fr; }
 }
+
+/* Protocolo: guia e checklists de credenciamento */
+.prot-resumo { background: var(--bs-tertiary-bg, #f8f9fa); border: 1px solid var(--bs-border-color, #dee2e6); border-radius: .75rem; padding: .75rem 1rem; margin-bottom: 1rem; }
+.prot-lista { list-style: none; padding: 0; margin: 0 0 1rem; display: grid; gap: .75rem; }
+.prot-item { border: 1px solid var(--bs-border-color, #dee2e6); border-radius: .75rem; padding: .85rem 1rem; overflow-wrap: anywhere; }
+.prot-item p { margin: .5rem 0; }
+.prot-item-topo { display: flex; gap: .6rem; align-items: baseline; }
+.prot-numero { flex: 0 0 auto; display: inline-flex; align-items: center; justify-content: center; width: 1.7rem; height: 1.7rem; border-radius: 50%; background: var(--bs-primary, #0d6efd); color: #fff; font-size: .85rem; font-weight: 600; }
+.prot-docs, .prot-base { font-size: .9rem; color: var(--bs-secondary-color, #6c757d); margin-top: .35rem; }
+.prot-norma { min-height: 44px; margin-left: .35rem; }
+.prot-check { display: flex; gap: .7rem; align-items: flex-start; cursor: pointer; min-height: 44px; padding: .25rem 0; }
+.prot-check .form-check-input { flex: 0 0 auto; width: 1.5rem; height: 1.5rem; margin-top: .1rem; }
+.prot-feito { opacity: .75; }
+.prot-feito .prot-check strong { text-decoration: line-through; }
+.prot-obs { margin-top: .6rem; font-size: 16px; }
+.prot-progresso-linha { display: flex; align-items: center; gap: .7rem; margin-top: .45rem; }
+.prot-progresso { flex: 1 1 auto; height: .7rem; background: var(--bs-tertiary-bg, #e9ecef); border-radius: 999px; overflow: hidden; }
+.prot-progresso-barra { height: 100%; background: var(--bs-success, #198754); border-radius: 999px; transition: width .25s ease; }
+.prot-progresso-rotulo { flex: 0 0 auto; font-size: .85rem; font-weight: 600; }

@@ -351,5 +351,5 @@ const Legislacoes = (() => {
       () => box.isConnected && location.hash === '#biblioteca');
   };
 
-  return { render, existentes: () => cache };
+  return { render, existentes: () => cache, buscar: termo => { f.busca = termo; f.tipo = ''; f.ano = ''; f.tema = ''; f.numero = ''; f.vigencia = ''; } };
 })();
