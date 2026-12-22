@@ -153,6 +153,7 @@ summary.secao { cursor: pointer; }
 .link-corpo:hover .item-titulo { text-decoration: underline; }
 .ementa { font-size: .9rem; color: var(--ink-2); margin-top: 6px; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .chip-tipo { background: var(--accent-soft); color: var(--accent-dark); }
+.chip-historica { background: #F1E8D8; color: #7A5A00; font-weight: 700; border: 1px dashed #C9A86A; }
 
 /* ---------- Ações dos itens e visualizador ---------- */
 /* Botão de veículo solicitado (agenda) */

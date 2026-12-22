@@ -222,6 +222,7 @@ const Lote = (() => {
             ano: l.ano || null,
             tema: String(l.tema).trim() || null,
             ementa: l.ementa || null,
+            vigencia: 'vigente',
             drive_file_id: enviado.id, nome_arquivo: enviado.nome, mime_type: enviado.mime, tamanho: enviado.tamanho
           });
           if (error) throw error;

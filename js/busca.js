@@ -27,7 +27,7 @@ const Busca = (() => {
     },
     {
       id: 'legislacoes', rotulo: 'Legislações', icone: 'bi-bank',
-      campos: l => ({ titulo: l.titulo, corpo: l.ementa, extra: `${l.tipo} ${l.numero ?? ''} ${l.ano ?? ''} ${l.tema ?? ''} ${l.nome_arquivo}` })
+      campos: l => ({ titulo: l.titulo, corpo: l.ementa, extra: `${l.tipo} ${l.numero ?? ''} ${l.ano ?? ''} ${l.tema ?? ''} ${l.nome_arquivo} ${l.vigencia === 'historica' ? 'histórica historica não vigente' : ''}` })
     },
     {
       id: 'modelos', rotulo: 'Modelos', icone: 'bi-files',
@@ -138,7 +138,7 @@ const Busca = (() => {
     }
     const meta = {
       pareceres: `<span class="chip chip-tipo">${Utils.esc(reg.tema)}</span><span>${Utils.esc(Utils.escolaCurta(reg.escolas?.nome))}</span><span>${Utils.fmtData(reg.data_documento)}</span>`,
-      legislacoes: `<span class="chip chip-tipo">${Utils.esc(`${reg.tipo}${reg.numero ? ` nº ${reg.numero}` : ''}${reg.ano ? `/${reg.ano}` : ''}`)}</span>${reg.tema ? `<span>${Utils.esc(reg.tema)}</span>` : ''}`,
+      legislacoes: `<span class="chip chip-tipo">${Utils.esc(`${reg.tipo}${reg.numero ? ` nº ${reg.numero}` : ''}${reg.ano ? `/${reg.ano}` : ''}`)}</span>${reg.vigencia === 'historica' ? '<span class="chip chip-historica" title="Legislação histórica: não está mais em vigor">Histórica</span>' : ''}${reg.tema ? `<span>${Utils.esc(reg.tema)}</span>` : ''}`,
       modelos: `<span class="chip chip-tipo">${Utils.esc(reg.categoria)}</span><span>${Utils.esc(reg.nome_arquivo)}</span>`,
       atos: `<span class="chip chip-tipo">${Utils.esc(Utils.escolaCurta(reg.escola))}</span>${reg.modalidade ? `<span>${Utils.esc(reg.modalidade)}</span>` : ''}${reg.vencimento ? `<span>Vencimento: ${Utils.esc(reg.vencimento)}</span>` : ''}`,
       edocs: `<span class="chip chip-tipo">${Utils.esc(reg.tipo)}</span><span>${Utils.esc(reg.numero)}</span>${reg.escolas ? `<span>${Utils.esc(Utils.escolaCurta(reg.escolas.nome))}</span>` : ''}`,
@@ -222,7 +222,12 @@ const Busca = (() => {
         };
         corpoItem.addEventListener('click', abrir);
         corpoItem.addEventListener('keydown', e => { if (e.key === 'Enter') abrir(); });
-        if (['pareceres', 'legislacoes', 'modelos'].includes(grupo)) Drive.ligarBotoes(li, reg);
+        if (['pareceres', 'legislacoes', 'modelos'].includes(grupo)) {
+          const extra = grupo === 'legislacoes' && reg.vigencia === 'historica'
+            ? { texto: `Histórica (não vigente) — ${reg.tipo}${reg.numero ? ` nº ${reg.numero}` : ''}${reg.ano ? `/${reg.ano}` : ''}` }
+            : undefined;
+          Drive.ligarBotoes(li, reg, extra);
+        }
       });
     };
 

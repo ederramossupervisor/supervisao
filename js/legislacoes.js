@@ -1,6 +1,6 @@
 const Legislacoes = (() => {
   let cache = [];
-  const f = { busca: '', tipo: '', ano: '', tema: '', numero: '' };
+  const f = { busca: '', tipo: '', ano: '', tema: '', numero: '', vigencia: '' };
   const TIPOS = ['Lei', 'Decreto', 'Portaria', 'Resolução', 'Instrução Normativa', 'Parecer', 'Orientação', 'Ofício Circular', 'Outro'];
 
   // Vínculos entre legislações. Lê-se: origem [ativo] destino; no sentido contrário, destino [passivo] origem.
@@ -36,6 +36,11 @@ const Legislacoes = (() => {
 
   const identificacao = l => `${l.tipo}${l.numero ? ` nº ${l.numero}` : ''}${l.ano ? `/${l.ano}` : ''}`;
 
+  // Histórica = não vigente, mantida na Biblioteca só para consulta da época
+  const ehHistorica = l => l.vigencia === 'historica';
+  const seloHistorica = l => ehHistorica(l)
+    ? '<span class="chip chip-historica" title="Legislação histórica: não está mais em vigor">Histórica</span>' : '';
+
   const porId = id => cache.find(x => x.id === id);
 
   // Todos os vínculos de uma legislação, nos dois sentidos, já com o rótulo certo para ler
@@ -63,17 +68,18 @@ const Legislacoes = (() => {
     const termo = f.busca.trim().toLowerCase();
     const num = f.numero.trim().toLowerCase();
     return cache.filter(l =>
+      (!f.vigencia || (l.vigencia ?? 'vigente') === f.vigencia) &&
       (!f.tipo || l.tipo === f.tipo) &&
       (!f.ano || String(l.ano) === f.ano) &&
       (!f.tema || l.tema === f.tema) &&
       (!num || (l.numero ?? '').toLowerCase().includes(num)) &&
-      (!termo || `${l.titulo} ${l.ementa ?? ''} ${l.nome_arquivo ?? ''}`.toLowerCase().includes(termo))
+      (!termo || `${l.titulo} ${l.ementa ?? ''} ${l.nome_arquivo ?? ''} ${ehHistorica(l) ? 'histórica historica não vigente' : 'vigente'}`.toLowerCase().includes(termo))
     );
   };
 
   const rotuloLink = l => /ioes\.dio\.es\.gov\.br/.test(l.link_oficial || '') ? 'Abrir no Diário Oficial' : 'Abrir texto oficial';
   const botaoLink = l => `<div class="acoes">${l.link_oficial ? `<a class="btn btn-sm btn-primary" href="${Utils.esc(l.link_oficial)}" target="_blank" rel="noopener" aria-label="${rotuloLink(l)}: ${Utils.esc(l.titulo)}" title="${rotuloLink(l)}"><i class="bi bi-box-arrow-up-right"></i> ${rotuloLink(l)}</a>` : ''}${Utils.botaoCompartilharHtml(l.titulo)}</div>`;
-  const compartilharDe = l => ({ texto: [identificacao(l), l.tema, l.ementa].filter(Boolean).join(' — ') });
+  const compartilharDe = l => ({ texto: [ehHistorica(l) ? 'Histórica (não vigente)' : null, identificacao(l), l.tema, l.ementa].filter(Boolean).join(' — ') });
   const itemHtml = l => {
     const sit = situacao(l.id);
     const n = vinculosDe(l.id).length;
@@ -83,6 +89,7 @@ const Legislacoes = (() => {
         <div class="item-titulo">${Utils.esc(l.titulo)}</div>
         <div class="item-meta">
           <span class="chip chip-tipo">${Utils.esc(identificacao(l))}</span>
+          ${seloHistorica(l)}
           ${sit ? `<span class="chip ${sit.classe}">${sit.texto}</span>` : ''}
           ${l.tema ? `<span>${Utils.esc(l.tema)}</span>` : ''}
           ${l.tamanho ? `<span>${Drive.tamanho(l.tamanho)}</span>` : ''}
@@ -100,13 +107,13 @@ const Legislacoes = (() => {
     const el = Modal.abrir({
       titulo: `Vínculos: ${identificacao(l)}`,
       corpo: `
-        <p class="small text-secondary mb-2">${Utils.esc(l.titulo)}</p>
+        <p class="small text-secondary mb-2">${Utils.esc(l.titulo)} ${seloHistorica(l)}</p>
         ${itens.length ? `<ul class="lista" id="vinc-lista">${itens.map((it, i) => `
           <li class="item" data-i="${i}">
             <div class="item-corpo">
               <div class="small text-secondary">${Utils.esc(it.rotulo)}</div>
               <div class="item-titulo">${Utils.esc(it.outra.titulo)}</div>
-              <div class="item-meta"><span class="chip chip-tipo">${Utils.esc(identificacao(it.outra))}</span></div>
+              <div class="item-meta"><span class="chip chip-tipo">${Utils.esc(identificacao(it.outra))}</span>${seloHistorica(it.outra)}</div>
             </div>
             ${it.outra.drive_file_id ? Drive.botoesHtml(it.outra.titulo) : botaoLink(it.outra)}
           </li>`).join('')}</ul>` : Utils.vazio('Sem vínculos.', 'Use “Editar vínculos” para ligar esta legislação a outras.')}`,
@@ -193,6 +200,12 @@ const Legislacoes = (() => {
           <label class="form-label" for="fg-tema">Tema</label>
           <input id="fg-tema" name="tema" class="form-control mb-3" list="temas-leg" value="${Utils.esc(l?.tema)}" placeholder="Ex.: Calendário escolar">
           <datalist id="temas-leg">${valores('tema').map(t => `<option value="${Utils.esc(t)}">`).join('')}</datalist>
+          <label class="form-label" for="fg-vigencia">Vigência</label>
+          <select id="fg-vigencia" name="vigencia" class="form-select mb-1">
+            <option value="vigente" ${(l?.vigencia ?? 'vigente') === 'vigente' ? 'selected' : ''}>Vigente</option>
+            <option value="historica" ${l?.vigencia === 'historica' ? 'selected' : ''}>Histórica (não vigente)</option>
+          </select>
+          <p class="small text-secondary mb-3">Histórica continua na Biblioteca, com selo, só para consulta da legislação da época.</p>
           <label class="form-label" for="fg-link">Link oficial (opcional)</label>
           <input id="fg-link" name="link_oficial" type="url" class="form-control mb-3" value="${Utils.esc(l?.link_oficial)}" placeholder="https://…">
           <label class="form-label" for="fg-ementa">Ementa</label>
@@ -211,7 +224,8 @@ const Legislacoes = (() => {
           ano: form.ano.value ? Number(form.ano.value) : null,
           tema: form.tema.value.trim() || null,
           ementa: form.ementa.value.trim() || null,
-          link_oficial: form.link_oficial.value.trim() || null
+          link_oficial: form.link_oficial.value.trim() || null,
+          vigencia: form.vigencia.value === 'historica' ? 'historica' : 'vigente'
         };
         let enviado = null;
         if (arquivo) {
@@ -291,6 +305,11 @@ const Legislacoes = (() => {
       <div class="filtros">
         <input id="fl-busca" type="search" class="form-control form-control-sm" placeholder="Buscar por título ou ementa" value="${Utils.esc(f.busca)}" aria-label="Buscar">
         <input id="fl-numero" class="form-control form-control-sm" placeholder="Nº" value="${Utils.esc(f.numero)}" aria-label="Filtrar por número" style="max-width:110px">
+        <select id="fl-vigencia" class="form-select form-select-sm" aria-label="Vigência">
+          <option value="" ${!f.vigencia ? 'selected' : ''}>Todas</option>
+          <option value="vigente" ${f.vigencia === 'vigente' ? 'selected' : ''}>Vigentes (${cache.filter(l => !ehHistorica(l)).length})</option>
+          <option value="historica" ${f.vigencia === 'historica' ? 'selected' : ''}>Históricas (${cache.filter(ehHistorica).length})</option>
+        </select>
         <select id="fl-tipo" class="form-select form-select-sm" aria-label="Tipo">${opcoes(valores('tipo').sort(), f.tipo, 'Todos os tipos')}</select>
         <select id="fl-ano" class="form-select form-select-sm" aria-label="Ano">${opcoes(valores('ano').sort((a, b) => b - a), f.ano, 'Todos os anos')}</select>
         <select id="fl-tema" class="form-select form-select-sm" aria-label="Tema">${opcoes(valores('tema').sort(), f.tema, 'Todos os temas')}</select>
@@ -323,7 +342,7 @@ const Legislacoes = (() => {
     box.querySelector('#lote-leg').onclick = () => Lote.abrir(recarregar);
     box.querySelector('#fl-busca').oninput = e => { f.busca = e.target.value; desenhar(); };
     box.querySelector('#fl-numero').oninput = e => { f.numero = e.target.value; desenhar(); };
-    ['tipo', 'ano', 'tema'].forEach(k => { box.querySelector(`#fl-${k}`).onchange = e => { f[k] = e.target.value; desenhar(); }; });
+    ['vigencia', 'tipo', 'ano', 'tema'].forEach(k => { box.querySelector(`#fl-${k}`).onchange = e => { f[k] = e.target.value; desenhar(); }; });
     desenhar();
 
     // Arrastar arquivos para a tela abre a importação em lote já com eles
