@@ -23,6 +23,11 @@
 // progressoPasta, gerarTermo) ficam expostas para as próximas
 // etapas reaproveitarem (a Gestão à Vista já lê visitas/pastas com
 // divergência ou falta aberta, sem duplicar registro).
+//
+// Etapa 3 GENPRO: as abas Notificações (art. 23, §2º) e Demandas
+// (art. 28) vivem em js/notificacoes-demandas.js e são desenhadas
+// aqui dentro, reaproveitando escolas/visitas/pastas já carregadas;
+// item divergente/faltante ganha o botão "Gerar notificação".
 const Regulacao = (() => {
   const dobrar = s => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
   const BASE_VISITA = 'Portaria SEDU 090-R/2022, arts. 22–23';
@@ -434,6 +439,7 @@ const Regulacao = (() => {
               </div>
             </div>
             <button type="button" class="btn btn-primary btn-sm mt-2" data-salvar-item-visita="${idx}"><i class="bi bi-check-lg"></i> Salvar item</button>
+            ${item.situacao === 'divergente' ? `<button type="button" class="btn btn-light btn-sm mt-2" data-notificar-item-visita="${idx}"><i class="bi bi-envelope-exclamation"></i> Gerar notificação à direção</button>` : ''}
             ${(item.historico || []).length ? `
               <details class="gv-historico">
                 <summary>Histórico deste item (${item.historico.length})</summary>
@@ -523,6 +529,22 @@ const Regulacao = (() => {
           btn.disabled = true;
           try { await salvarVisita(aberta); Utils.toast('Item da visita salvo.'); render(box); }
           catch (err) { Utils.erro(err); btn.disabled = false; }
+        };
+      });
+      area.querySelectorAll('[data-notificar-item-visita]').forEach(btn => {
+        btn.onclick = () => {
+          const item = aberta.itens[+btn.dataset.notificarItemVisita];
+          NotificacoesDemandas.prepararNova({
+            chave: `visita:${aberta.id}:${item.chave}`,
+            escola_id: aberta.escola_id, escola: aberta.escola,
+            origem_tipo: 'visita_secretaria', origem_id: aberta.id,
+            origem_descricao: `Visita à secretaria de ${Utils.fmtData(aberta.data_visita)} — item “${item.titulo}”`,
+            nao_conformidade: `${item.titulo}.${item.observacao ? ` Divergência encontrada: ${item.observacao}` : ''}`,
+            fundamento: item.base || 'Portaria SEDU 090-R/2022, art. 23, §2º',
+            providencias: item.providencia || '', prazo: item.prazo || null
+          });
+          aba = 'notificacoes';
+          render(box);
         };
       });
       area.querySelector('#reg-termo-copiar').onclick = () =>
@@ -691,6 +713,23 @@ const Regulacao = (() => {
           catch (err) { Utils.erro(err); btn.disabled = false; }
         };
       });
+      area.querySelectorAll('[data-notificar-item-pasta]').forEach(btn => {
+        btn.onclick = () => {
+          const item = aberta.itens[+btn.dataset.notificarItemPasta];
+          NotificacoesDemandas.prepararNova({
+            chave: `pasta:${aberta.id}:${item.chave}`,
+            escola_id: aberta.escola_id, escola: aberta.escola,
+            origem_tipo: 'pasta_documental', origem_id: aberta.id,
+            origem_descricao: `Pasta documental da escola — item “${item.titulo}” marcado como falta${item.data_conferencia ? ` em ${Utils.fmtData(item.data_conferencia)}` : ''}`,
+            nao_conformidade: `Pasta documental faltante: ${item.titulo}.${item.observacao ? ` Observação da conferência: ${item.observacao}` : ''}`,
+            fundamento: item.base || 'Portaria SEDU 090-R/2022, art. 23, VII',
+            providencias: 'Constituir/localizar a pasta indicada, organizá-la e apresentá-la à supervisão para nova conferência.',
+            prazo: null
+          });
+          aba = 'notificacoes';
+          render(box);
+        };
+      });
       return;
     }
 
@@ -749,16 +788,31 @@ const Regulacao = (() => {
       <div class="abas" role="tablist">
         <button role="tab" data-aba="visita" class="${aba === 'visita' ? 'ativa' : ''}" aria-selected="${aba === 'visita'}">Visita à secretaria (${(dados.visitas || []).length})</button>
         <button role="tab" data-aba="pasta" class="${aba === 'pasta' ? 'ativa' : ''}" aria-selected="${aba === 'pasta'}">Pasta documental</button>
+        <button role="tab" data-aba="notificacoes" class="${aba === 'notificacoes' ? 'ativa' : ''}" aria-selected="${aba === 'notificacoes'}">Notificações</button>
+        <button role="tab" data-aba="demandas" class="${aba === 'demandas' ? 'ativa' : ''}" aria-selected="${aba === 'demandas'}">Demandas</button>
       </div>
       <div id="reg-conteudo"></div>`;
     box.querySelectorAll('[data-aba]').forEach(b => b.onclick = () => { aba = b.dataset.aba; render(box); });
     if (aba === 'visita') desenharVisita(box);
-    else desenharPasta(box);
+    else if (aba === 'pasta') desenharPasta(box);
+    else await NotificacoesDemandas.desenhar(box.querySelector('#reg-conteudo'), aba, {
+      escolasObj: dados.escolasObj, visitas: dados.visitas, pastas: dados.pastas
+    });
   };
 
   // Entrada vinda da Gestão à Vista (abrir na origem, sem duplicar)
   const abrirVisita = id => { aba = 'visita'; abertoVisitaId = id; location.hash = '#regulacao'; };
   const abrirPasta = id => { aba = 'pasta'; abertoPastaId = id; location.hash = '#regulacao'; };
+  const abrirNotificacoes = id => {
+    aba = 'notificacoes';
+    if (id) NotificacoesDemandas.abrirNotificacao(id);
+    location.hash = '#regulacao';
+  };
+  const abrirDemandas = id => {
+    aba = 'demandas';
+    if (id) NotificacoesDemandas.abrirDemanda(id);
+    location.hash = '#regulacao';
+  };
 
-  return { render, itensVisita, itensPasta, progressoVisita, progressoPasta, gerarTermo, abrirVisita, abrirPasta };
+  return { render, itensVisita, itensPasta, progressoVisita, progressoPasta, gerarTermo, abrirVisita, abrirPasta, abrirNotificacoes, abrirDemandas };
 })();

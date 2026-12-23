@@ -1,7 +1,10 @@
 // Painel de pendências da tela inicial: reúne, com contadores e itens
 // clicáveis, o que pede atenção — atos vencendo, renovações, documentos
-// gerados aguardando E-Docs, CadEJA, tarefas vencidas/de hoje e visitas
-// da semana. Cada bloco falha sozinho sem derrubar a tela Hoje.
+// gerados aguardando E-Docs, CadEJA, tarefas vencidas/de hoje, visitas
+// da semana, notificações de não conformidade vencidas/vencendo
+// (art. 23, §2º) e demandas específicas com prazo próximo/vencido
+// (art. 28; sigilosa aparece só de forma genérica, sem assunto).
+// Cada bloco falha sozinho sem derrubar a tela Hoje.
 const Pendencias = (() => {
   const MAX_ITENS = 4;
 
@@ -108,19 +111,56 @@ const Pendencias = (() => {
       'agenda');
   };
 
+  const notificacoes = async () => {
+    const hoje = Utils.hojeISO();
+    const limite = Utils.paraISO(new Date(Date.now() + 7 * 864e5));
+    const { data, error } = await Db.client.from('notificacoes_nao_conformidade')
+      .select('escola, status, prazo').in('status', ['enviada', 'vencida_sem_resposta'])
+      .not('prazo', 'is', null).lte('prazo', limite).order('prazo');
+    if (error) throw error;
+    const itens = data.map(n => {
+      const d = dias(n.prazo);
+      return `<strong>${Utils.esc(Utils.escolaCurta(n.escola))}</strong> — notificação ${d < 0 ? `<span class="texto-alerta">vencida há ${-d} dias sem resposta</span>` : d === 0 ? 'com prazo vencendo hoje' : `com prazo em ${d} dias`} (${Utils.fmtData(n.prazo)})`;
+    });
+    return bloco('bi-envelope-exclamation', 'Notificações à direção com prazo vencido ou vencendo', data.length,
+      itens, 'notificacoes', data.some(n => n.prazo < hoje));
+  };
+
+  const demandas = async () => {
+    const hoje = Utils.hojeISO();
+    const limite = Utils.paraISO(new Date(Date.now() + 7 * 864e5));
+    const { data, error } = await Db.client.from('demandas_especificas')
+      .select('assunto, escola, sigilo, situacao, prazo_resposta')
+      .in('situacao', ['recebida', 'em_analise', 'aguardando_escola', 'aguardando_sedu'])
+      .not('prazo_resposta', 'is', null).lte('prazo_resposta', limite).order('prazo_resposta');
+    if (error) throw error;
+    const itens = data.map(d => {
+      const dd = dias(d.prazo_resposta);
+      const prazo = dd < 0 ? `<span class="texto-alerta">prazo de resposta vencido há ${-dd} dias</span>`
+        : dd === 0 ? 'prazo de resposta hoje' : `prazo de resposta em ${dd} dias`;
+      // Sigilosa: nunca assunto/escola no painel, só o prazo.
+      if (d.sigilo === 'sigiloso') return `Demanda sigilosa — ${prazo} (${Utils.fmtData(d.prazo_resposta)})`;
+      return `${Utils.esc(d.assunto)}${d.escola ? ` — <strong>${Utils.esc(Utils.escolaCurta(d.escola))}</strong>` : ''}: ${prazo} (${Utils.fmtData(d.prazo_resposta)})`;
+    });
+    return bloco('bi-inbox', 'Demandas específicas com prazo próximo ou vencido', data.length,
+      itens, 'demandas', data.some(d => d.prazo_resposta < hoje));
+  };
+
   const ACOES = {
     atos: () => Biblioteca.abrir('atos'),
     renovacoes: () => Biblioteca.abrir('renovacoes'),
     gerados: () => Biblioteca.abrir('gerados'),
     cadeja: () => { location.hash = '#cadeja'; },
     tarefas: () => { location.hash = '#tarefas'; },
-    agenda: () => { location.hash = '#agenda'; }
+    agenda: () => { location.hash = '#agenda'; },
+    notificacoes: () => Regulacao.abrirNotificacoes(),
+    demandas: () => Regulacao.abrirDemandas()
   };
 
   // Conteúdo do painel + total + urgência, para o bloco da tela Hoje.
   const dados = async () => {
     const vazio = { html: '', total: 0, urgente: false };
-    const partes = await Promise.all([atos, renovacoes, gerados, cadeja, tarefas, visitas]
+    const partes = await Promise.all([atos, renovacoes, gerados, cadeja, tarefas, visitas, notificacoes, demandas]
       .map(fn => fn().catch(e => { console.error(e); return vazio; })));
     const blocos = partes.filter(x => x.html);
     const total = partes.reduce((soma, x) => soma + x.total, 0);

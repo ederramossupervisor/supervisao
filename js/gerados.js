@@ -7,7 +7,8 @@ const Gerados = (() => {
     eletivas: 'Eletivas',
     projeto: 'Projeto',
     pca: 'PCA',
-    localizacao_provisoria: 'Localização provisória'
+    localizacao_provisoria: 'Localização provisória',
+    notificacao_nao_conformidade: 'Notificação de não conformidade'
   };
   const STATUS = {
     aguardando:     { rotulo: 'Aguardando',     classe: 'chip-alerta' },

@@ -39,13 +39,16 @@ const GestaoVista = (() => {
     ato: 'Ato autorizativo',
     auditoria: 'Auditoria de atos',
     visita_secretaria: 'Visita à secretaria',
-    pasta_documental: 'Pasta documental'
+    pasta_documental: 'Pasta documental',
+    notificacao: 'Notificação de não conformidade',
+    demanda: 'Demanda específica'
   };
 
   const TIPOS_GERADO = {
     cuidador: 'Cuidador', justificativa: 'Justificativa', parecer: 'Parecer',
     manifestacao: 'Manifestação', eletivas: 'Eletivas', projeto: 'Projeto',
-    pca: 'PCA', localizacao_provisoria: 'Localização provisória'
+    pca: 'PCA', localizacao_provisoria: 'Localização provisória',
+    notificacao_nao_conformidade: 'Notificação de não conformidade'
   };
 
   // ---------- Auditoria: itens do checklist (art. 23, VIII) ----------
@@ -165,6 +168,9 @@ const GestaoVista = (() => {
     }
 
     for (const d of dados.gerados || []) {
+      // Notificação de não conformidade tem linha própria abaixo
+      // (fonte notificacao); o registro no Gerados é só histórico.
+      if (d.tipo === 'notificacao_nao_conformidade') continue;
       const escola = d.escola_nome || 'Escola não identificada';
       if (d.escola_nome && !noEscopo(d.escola_nome)) continue;
       const aguardando = d.status_edocs === 'aguardando' || d.status_edocs === 'nao_encontrado';
@@ -275,6 +281,70 @@ const GestaoVista = (() => {
       }));
     }
 
+    // Etapa 3 GENPRO: notificação de não conformidade (art. 23, §2º)
+    // e demandas específicas (art. 28) entram no painel somente
+    // leitura. Demanda sigilosa NUNCA vira linha individual: só uma
+    // linha de contagem genérica, sem escola, assunto ou descrição
+    // (vale para a tela, o CSV e o texto para a GENPRO).
+    for (const n of dados.notificacoes || []) {
+      if (!noEscopo(n.escola)) continue;
+      const hoje = Utils.hojeISO();
+      const vencida = n.status === 'enviada' && n.prazo && n.prazo < hoje;
+      const situacao = n.status === 'resolvida' || n.status === 'arquivada' ? 'concluido'
+        : n.status === 'enviada' || n.status === 'vencida_sem_resposta' ? 'aguardando_escola'
+        : 'em_andamento';
+      linhas.push(linha({
+        id: `notificacao:${n.id}`, fonte: 'notificacao', refId: n.id, escola: n.escola,
+        tipo: 'Notificação à direção (art. 23, §2º)',
+        titulo: n.titulo,
+        situacao,
+        etapa: n.status === 'rascunho' ? 'Rascunho: revisar e enviar à direção'
+          : vencida || n.status === 'vencida_sem_resposta' ? 'Prazo vencido sem resposta registrada'
+          : n.status === 'resposta_recebida' ? 'Resposta recebida: conferir providências'
+          : n.status === 'resolvida' ? 'Não conformidade resolvida'
+          : 'Aguardando resposta da direção',
+        responsavel: n.status === 'rascunho' || n.status === 'resposta_recebida' ? 'Supervisor' : 'Direção da escola',
+        prazoTexto: n.prazo ? `Prazo: ${Utils.fmtData(n.prazo)}` : '',
+        prazoData: n.prazo || null,
+        genpro: 'nao', destino: 'Direção da escola'
+      }));
+    }
+
+    const demandasAbertas = (dados.demandas || [])
+      .filter(d => !['respondida', 'concluida', 'arquivada'].includes(d.situacao));
+    for (const d of demandasAbertas.filter(x => x.sigilo !== 'sigiloso')) {
+      if (d.escola && !noEscopo(d.escola)) continue;
+      linhas.push(linha({
+        id: `demanda:${d.id}`, fonte: 'demanda', refId: d.id,
+        escola: d.escola || 'Sem escola relacionada',
+        tipo: `Demanda específica (art. 28) — ${(typeof NotificacoesDemandas !== 'undefined' && NotificacoesDemandas.ORIGENS_DEMANDA[d.origem]) || d.origem}`,
+        titulo: d.assunto,
+        codigo: d.codigo_edocs || '',
+        situacao: d.situacao === 'aguardando_escola' ? 'aguardando_escola' : 'em_andamento',
+        etapa: (typeof NotificacoesDemandas !== 'undefined' && NotificacoesDemandas.SITUACOES_DEMANDA[d.situacao]) || d.situacao,
+        responsavel: 'Supervisor',
+        prazoTexto: d.prazo_resposta ? `Prazo de resposta: ${Utils.fmtData(d.prazo_resposta)}` : `Recebida em ${Utils.fmtData(d.data_recebimento)}`,
+        prazoData: d.prazo_resposta || d.data_recebimento || null,
+        genpro: 'nao', destino: 'Conforme a origem da demanda'
+      }));
+    }
+    const sigilosas = demandasAbertas.filter(x => x.sigilo === 'sigiloso');
+    if (sigilosas.length) {
+      const prazos = sigilosas.map(d => d.prazo_resposta).filter(Boolean).sort();
+      linhas.push(linha({
+        id: 'demanda:sigilosas', fonte: 'demanda', refId: '',
+        escola: 'Sigilo',
+        tipo: 'Demandas específicas sigilosas (art. 28)',
+        titulo: `${sigilosas.length} demanda${sigilosas.length > 1 ? 's' : ''} sigilosa${sigilosas.length > 1 ? 's' : ''} em aberto (conteúdo não exibido)`,
+        situacao: 'em_andamento',
+        etapa: 'Acompanhamento restrito ao supervisor (Regulação → Demandas)',
+        responsavel: 'Supervisor',
+        prazoTexto: prazos.length ? `Prazo de resposta mais próximo: ${Utils.fmtData(prazos[0])}` : '',
+        prazoData: prazos[0] || null,
+        genpro: 'nao', destino: 'Conforme a origem da demanda'
+      }));
+    }
+
     return linhas.sort((x, y) =>
       (y.aberto - x.aberto) ||
       String(x.prazoData || '9999-12-31').localeCompare(String(y.prazoData || '9999-12-31')) ||
@@ -336,7 +406,7 @@ const GestaoVista = (() => {
   const f = { escola: '', situacao: '', fonte: '', encerrados: false };
 
   const carregar = async () => {
-    const [rr, rp, rg, ra, rau, re, rv, rpd] = await Promise.all([
+    const [rr, rp, rg, ra, rau, re, rv, rpd, rnot, rdem] = await Promise.all([
       Db.client.from('renovacoes').select('*').order('vencimento_data', { ascending: true, nullsFirst: false }),
       Db.client.from('protocolo_acompanhamentos').select('*').order('vencimento_data', { ascending: true, nullsFirst: false }),
       Db.client.from('documentos_gerados').select('*').order('gerado_em', { ascending: false }),
@@ -344,7 +414,9 @@ const GestaoVista = (() => {
       Db.client.from('auditorias_atos').select('*').order('data_auditoria', { ascending: false }),
       Db.client.from('escolas').select('id,nome').eq('ativa', true).order('nome'),
       Db.client.from('visitas_secretaria').select('*').order('data_visita', { ascending: false }),
-      Db.client.from('pastas_documentais').select('*').order('escola')
+      Db.client.from('pastas_documentais').select('*').order('escola'),
+      Db.client.from('notificacoes_nao_conformidade').select('*').order('created_at', { ascending: false }),
+      Db.client.from('demandas_especificas').select('*').order('data_recebimento', { ascending: false })
     ]);
     for (const r of [rr, rp, rg, ra, re]) if (r.error) throw r.error;
     avisoAuditoria = rau.error ? 'A tabela de auditorias ainda não respondeu; os processos seguem disponíveis.' : '';
@@ -370,6 +442,7 @@ const GestaoVista = (() => {
       renovacoes: rr.data || [], protocolos: rp.data || [], gerados: rg.data || [],
       atos: ra.data || [], auditorias: rau.error ? [] : (rau.data || []),
       visitas: rv.error ? [] : (rv.data || []), pastas: rpd.error ? [] : (rpd.data || []),
+      notificacoes: rnot.error ? [] : (rnot.data || []), demandas: rdem.error ? [] : (rdem.data || []),
       escolas: escolas.map(e => e.nome), escolasObj: escolas
     };
     return dados;
@@ -500,6 +573,8 @@ const GestaoVista = (() => {
     else if (fonte === 'auditoria') { aba = 'auditoria'; abertoId = refId; render(box); }
     else if (fonte === 'visita_secretaria' && typeof Regulacao !== 'undefined') Regulacao.abrirVisita(refId);
     else if (fonte === 'pasta_documental' && typeof Regulacao !== 'undefined') Regulacao.abrirPasta(refId);
+    else if (fonte === 'notificacao' && typeof Regulacao !== 'undefined') Regulacao.abrirNotificacoes(refId);
+    else if (fonte === 'demanda' && typeof Regulacao !== 'undefined') Regulacao.abrirDemandas(refId || undefined);
   };
 
   const desenharProcessos = box => {
@@ -653,6 +728,7 @@ const GestaoVista = (() => {
               </div>
             </div>
             <button type="button" class="btn btn-primary btn-sm mt-2" data-salvar-item="${idx}"><i class="bi bi-check-lg"></i> Salvar item</button>
+            ${item.situacao === 'divergente' ? `<button type="button" class="btn btn-light btn-sm mt-2" data-notificar-item="${idx}"><i class="bi bi-envelope-exclamation"></i> Gerar notificação à direção</button>` : ''}
             ${(item.historico || []).length ? `
               <details class="gv-historico">
                 <summary>Histórico deste item (${item.historico.length})</summary>
@@ -693,6 +769,21 @@ const GestaoVista = (() => {
         Utils.toast('Auditoria excluída.');
         render(box);
       };
+      area.querySelectorAll('[data-notificar-item]').forEach(btn => {
+        btn.onclick = () => {
+          const item = aberta.itens[+btn.dataset.notificarItem];
+          NotificacoesDemandas.prepararNova({
+            chave: `auditoria:${aberta.id}:${item.chave}`,
+            escola_id: aberta.escola_id, escola: aberta.escola,
+            origem_tipo: 'auditoria', origem_id: aberta.id,
+            origem_descricao: `Auditoria de atos de ${Utils.fmtData(aberta.data_auditoria)} — item “${item.titulo}”`,
+            nao_conformidade: `${item.titulo}.${item.divergencia ? ` Divergência encontrada: ${item.divergencia}` : ''}`,
+            fundamento: item.base || 'Portaria SEDU 090-R/2022, art. 23, §2º',
+            providencias: item.providencia || '', prazo: null
+          });
+          Regulacao.abrirNotificacoes();
+        };
+      });
       area.querySelectorAll('[data-salvar-item]').forEach(btn => {
         btn.onclick = async () => {
           const idx = +btn.dataset.salvarItem;
