@@ -14,6 +14,25 @@ const Renovacoes = (() => {
   let atos = [];
   let renovacoes = [];
 
+  // Status do processo, editável pelo supervisor na lista e no detalhe.
+  // Valores antigos preservados (aguardando_escola, protocolada,
+  // concluida, arquivada) para não quebrar registros/filtros existentes.
+  const STATUS = [
+    ['aguardando_inicio', 'Aguardando início'],
+    ['em_andamento', 'Em andamento'],
+    ['aguardando_escola', 'Aguardando documentos da escola'],
+    ['em_analise_sre', 'Em análise na SRE'],
+    ['protocolada', 'Protocolado no E-Docs'],
+    ['em_diligencia', 'Em diligência'],
+    ['concluida', 'Concluído'],
+    ['cancelada', 'Cancelado'],
+    ['arquivada', 'Arquivado']
+  ];
+  const rotuloStatus = v => (STATUS.find(([x]) => x === v) || [null, v || 'Em andamento'])[1];
+  const encerrada = r => ['concluida', 'cancelada', 'arquivada'].includes(r.status);
+  const opcoesStatus = atual => STATUS.map(([v, r]) =>
+    `<option value="${v}" ${atual === v ? 'selected' : ''}>${r}</option>`).join('');
+
   const MESES = { jan: 0, fev: 1, mar: 2, abr: 3, mai: 4, jun: 5, jul: 6, ago: 7, set: 8, out: 9, nov: 10, dez: 11 };
 
   // Data de vencimento: usa vencimento_data; sem ela, estima do texto
@@ -192,7 +211,7 @@ const Renovacoes = (() => {
 
   // Atos renováveis sem fluxo aberto, ordenados pelo vencimento.
   const sugestoes = () => {
-    const comFluxo = new Set(renovacoes.filter(r => r.status !== 'concluida').map(r => r.ato_id));
+    const comFluxo = new Set(renovacoes.filter(r => !encerrada(r)).map(r => r.ato_id));
     return atos
       .filter(a => /credenciamento|aprova/i.test(a.natureza ?? '') && vencimentoDe(a) && !comFluxo.has(a.id) && !ehSuperado(a, atos))
       .map(a => ({ ato: a, venc: vencimentoDe(a) }))
@@ -220,6 +239,15 @@ const Renovacoes = (() => {
     if (error) throw error;
   };
 
+  const salvarStatus = async (r, novo) => {
+    const anterior = r.status;
+    const { error } = await Db.client.from('renovacoes')
+      .update({ status: novo, updated_at: new Date().toISOString() }).eq('id', r.id);
+    if (error) { r.status = anterior; throw error; }
+    r.status = novo;
+    Utils.toast(`Status atualizado: ${rotuloStatus(novo)}.`);
+  };
+
   const detalhe = (r, recarregar) => {
     const ato = atos.find(a => a.id === r.ato_id);
     Modal.abrir({
@@ -237,9 +265,10 @@ const Renovacoes = (() => {
           </div>
           <div class="col-12 col-sm-6">
             <label class="form-label" for="fr-status">Situação do fluxo</label>
-            <select id="fr-status" class="form-select">
-              ${[['em_andamento', 'Em andamento'], ['aguardando_escola', 'Aguardando a escola'], ['protocolada', 'Protocolada'], ['concluida', 'Concluída'], ['arquivada', 'Arquivada']].map(([v, rotulo]) => `<option value="${v}" ${r.status === v ? 'selected' : ''}>${rotulo}</option>`).join('')}
+            <select id="fr-status" class="form-select" style="min-height:44px;font-size:16px">
+              ${opcoesStatus(r.status)}
             </select>
+            <div class="form-text">Salva na hora ao mudar.</div>
           </div>
         </div>
         <div id="fr-etapas">
@@ -281,6 +310,12 @@ const Renovacoes = (() => {
         recarregar();
       }
     });
+    document.querySelector('#fr-status')?.addEventListener('change', async e => {
+      const sel = e.target; sel.disabled = true;
+      try { await salvarStatus(r, sel.value); recarregar(); }
+      catch (err) { sel.value = r.status; Utils.erro(err); }
+      finally { sel.disabled = false; }
+    });
     document.querySelector('#fr-tarefas')?.addEventListener('click', async () => {
       try { await gerarTarefas(r); } catch (e) { Utils.erro(e); }
     });
@@ -288,8 +323,8 @@ const Renovacoes = (() => {
 
   const render = async box => {
     await carregar();
-    const abertas = renovacoes.filter(r => r.status !== 'concluida' && r.status !== 'arquivada');
-    const encerradas = renovacoes.filter(r => r.status === 'concluida' || r.status === 'arquivada');
+    const abertas = renovacoes.filter(r => !encerrada(r));
+    const encerradas = renovacoes.filter(r => encerrada(r));
     const sug = sugestoes();
     const itemRenovacao = r => {
       const p = progresso(r);
@@ -299,17 +334,25 @@ const Renovacoes = (() => {
           <div class="item-titulo">${Utils.esc(r.titulo)}</div>
           <div class="item-meta">
             <span class="chip chip-tipo">${Utils.esc(Utils.escolaCurta(r.escola))}</span>
+            <span class="chip">${Utils.esc(rotuloStatus(r.status))}</span>
             ${seloPrazo(r)}
             ${r.janela_protocolo ? `<span>Protocolo: ${Utils.esc(r.janela_protocolo)}</span>` : ''}
             <span>${p.feitas}/${p.total} etapas</span>
             ${r.codigo_edocs ? `<span>E-Docs ${Utils.esc(r.codigo_edocs)}</span>` : ''}
           </div>
         </div>
+        <div class="acoes" style="align-self:center">
+          <label class="visually-hidden" for="status-${r.id}">Status da renovação</label>
+          <select id="status-${r.id}" class="form-select" data-status-renovacao="${r.id}"
+            style="min-height:44px;font-size:16px;max-width:230px" aria-label="Mudar status da renovação">
+            ${opcoesStatus(r.status)}
+          </select>
+        </div>
       </li>`;
     };
     box.innerHTML = `
       <p class="small text-secondary">Fluxo de renovação de credenciamento e aprovação (Res. CEE 3.777/2014, arts. 13–20; protocolo em abril/outubro, Res. CEE 9.110/2025). Toque numa renovação para ver o checklist de etapas.</p>
-      ${abertas.length ? `<h2 class="h6 mt-3">Renovações em andamento</h2><ul class="lista">${abertas.map(itemRenovacao).join('')}</ul>` : '<p class="small text-secondary">Nenhuma renovação em andamento.</p>'}
+      ${abertas.length ? `<h2 class="h6 mt-3">Renovações abertas</h2><p class="small text-secondary">Para mudar a situação de um processo, use o seletor de status no cartão dele — salva na hora.</p><ul class="lista">${abertas.map(itemRenovacao).join('')}</ul>` : '<p class="small text-secondary">Nenhuma renovação aberta.</p>'}
       ${sug.length ? `
         <h2 class="h6 mt-4">Próximos vencimentos sem fluxo aberto</h2>
         <ul class="lista">${sug.map(({ ato: a, venc }) => {
@@ -331,6 +374,15 @@ const Renovacoes = (() => {
       ${encerradas.length ? `<h2 class="h6 mt-4">Encerradas</h2><ul class="lista">${encerradas.map(itemRenovacao).join('')}</ul>` : ''}`;
 
     const recarregar = () => render(box);
+    box.querySelectorAll('[data-status-renovacao]').forEach(sel => {
+      sel.addEventListener('click', e => e.stopPropagation());
+      sel.addEventListener('change', async () => {
+        const r = renovacoes.find(x => x.id === sel.dataset.statusRenovacao);
+        sel.disabled = true;
+        try { await salvarStatus(r, sel.value); recarregar(); }
+        catch (e) { sel.value = r.status; Utils.erro(e); sel.disabled = false; }
+      });
+    });
     box.querySelectorAll('[data-acao="abrir"]').forEach(el => {
       const r = renovacoes.find(x => x.id === el.closest('.item').dataset.id);
       el.addEventListener('click', () => detalhe(r, recarregar));
@@ -349,5 +401,5 @@ const Renovacoes = (() => {
     });
   };
 
-  return { render, vencimentoDe, diasAte, janelaIdeal, tituloRenovacao, etapasPadrao, chavesOferta, superadoPor, ehSuperado };
+  return { render, vencimentoDe, diasAte, janelaIdeal, tituloRenovacao, etapasPadrao, chavesOferta, superadoPor, ehSuperado, STATUS, rotuloStatus, encerrada };
 })();

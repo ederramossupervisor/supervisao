@@ -43,7 +43,7 @@ const Pendencias = (() => {
   };
 
   const renovacoes = async () => {
-    const { data, error } = await Db.client.from('renovacoes').select('*').neq('status', 'concluida');
+    const { data, error } = await Db.client.from('renovacoes').select('*').not('status', 'in', '(concluida,cancelada,arquivada,aguardando_inicio)');
     if (error) throw error;
     const linhas = [];
     for (const r of data) {
@@ -58,7 +58,7 @@ const Pendencias = (() => {
       }
     }
     linhas.sort((x, y) => x.d - y.d);
-    return bloco('bi-arrow-repeat', 'Renovações em andamento', linhas.length, linhas.map(l => l.html), 'renovacoes');
+    return bloco('bi-arrow-repeat', 'Renovações abertas', linhas.length, linhas.map(l => l.html), 'renovacoes');
   };
 
   const gerados = async () => {

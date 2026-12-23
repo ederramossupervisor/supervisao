@@ -23,8 +23,11 @@ const GestaoVista = (() => {
   const dobrar = s => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
 
   const SITUACOES = {
+    aguardando_inicio: 'Aguardando início',
     em_andamento: 'Em andamento',
-    aguardando_escola: 'Aguardando a escola',
+    aguardando_escola: 'Aguardando documentos da escola',
+    em_analise_sre: 'Em análise na SRE',
+    em_diligencia: 'Em diligência',
     protocolado: 'Protocolado',
     aguardando_edocs: 'Aguardando o E-Docs',
     a_renovar: 'Ato a renovar (sem fluxo aberto)',
@@ -111,7 +114,12 @@ const GestaoVista = (() => {
 
   // ---------- Gestão à Vista: agregação somente leitura ----------
   const situacaoFluxo = status => ({
+    aguardando_inicio: 'aguardando_inicio',
     em_andamento: 'em_andamento',
+    em_analise_sre: 'em_analise_sre',
+    em_diligencia: 'em_diligencia',
+    cancelada: 'concluido',
+    cancelado: 'concluido',
     aguardando_escola: 'aguardando_escola',
     protocolada: 'protocolado',
     protocolado: 'protocolado',

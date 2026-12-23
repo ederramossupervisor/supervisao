@@ -104,7 +104,7 @@ const Escolas = (() => {
         const feitas = etapas.filter(e => e.status === 'concluida' || e.status === 'feita').length;
         return `<li class="item"><div class="item-corpo" data-abrir-biblioteca="renovacoes" role="button" tabindex="0">
           <div class="item-titulo">${Utils.esc(r.titulo)}</div>
-          <div class="item-meta"><span>${feitas} de ${etapas.length} etapas</span>${r.janela_protocolo ? `<span>Protocolo: ${Utils.esc(r.janela_protocolo)}</span>` : ''}${r.codigo_edocs ? `<span>E-Docs ${Utils.esc(r.codigo_edocs)}</span>` : ''}</div>
+          <div class="item-meta"><span class="chip">${Utils.esc(Renovacoes.rotuloStatus(r.status))}</span><span>${feitas} de ${etapas.length} etapas</span>${r.janela_protocolo ? `<span>Protocolo: ${Utils.esc(r.janela_protocolo)}</span>` : ''}${r.codigo_edocs ? `<span>E-Docs ${Utils.esc(r.codigo_edocs)}</span>` : ''}</div>
         </div></li>`;
       }).join('')}</ul>`)}
 
