@@ -13,8 +13,11 @@ const Atos = (() => {
   const opcoes = (lista, atual, vazio) =>
     `<option value="">${vazio}</option>` + lista.map(v => `<option value="${Utils.esc(v)}" ${String(v) === String(atual) ? 'selected' : ''}>${Utils.esc(v)}</option>`).join('');
 
-  // Selo de alerta: texto de alerta, vencimento passado ou vencendo em até 12 meses
+  // Selo de alerta: texto de alerta, vencimento passado ou vencendo em
+  // até 12 meses. Ato superado por posterior vigente não alerta: ganha
+  // o selo "Superado" e fica só como registro histórico.
   const selo = a => {
+    if (Renovacoes.ehSuperado(a, cache)) return { texto: 'Superado', classe: 'chip-historica', superado: true };
     if (a.vencimento_data) {
       const hoje = new Date(); hoje.setHours(0, 0, 0, 0);
       const venc = new Date(`${a.vencimento_data}T12:00:00`);
@@ -37,6 +40,8 @@ const Atos = (() => {
 
   const itemHtml = a => {
     const s = selo(a);
+    const sup = Renovacoes.superadoPor(a, cache);
+    const vencSup = sup ? Renovacoes.vencimentoDe(sup) : null;
     return `
     <li class="item" data-id="${a.id}">
       <div class="item-corpo" data-acao="editar" role="button" tabindex="0">
@@ -49,7 +54,8 @@ const Atos = (() => {
           ${s ? `<span class="chip ${s.classe}">${s.texto}</span>` : ''}
         </div>
         ${a.validade || a.vencimento ? `<div class="item-obs">${a.validade ? `Validade: ${Utils.esc(a.validade)}` : ''}${a.validade && a.vencimento ? ' · ' : ''}${a.vencimento ? `Vencimento: ${Utils.esc(a.vencimento)}` : ''}</div>` : ''}
-        ${a.alerta ? `<div class="item-obs texto-alerta">${Utils.esc(a.alerta)}</div>` : ''}
+        ${sup ? `<div class="item-obs">Superado por ${Utils.esc(sup.ato)}${vencSup ? `, vigente até ${Utils.fmtData(Utils.paraISO(vencSup.data))}` : ''}.</div>` : ''}
+        ${a.alerta && !sup ? `<div class="item-obs texto-alerta">${Utils.esc(a.alerta)}</div>` : ''}
         ${a.observacoes ? `<div class="item-obs">${Utils.esc(a.observacoes)}</div>` : ''}
       </div>
       <div class="acoes">${a.link_oficial ? `<a class="btn btn-sm btn-primary" href="${Utils.esc(a.link_oficial)}" target="_blank" rel="noopener" aria-label="Abrir link oficial de ${Utils.esc(a.ato)}" title="Link oficial"><i class="bi bi-box-arrow-up-right"></i></a>` : ''}${Utils.botaoCompartilharHtml(a.ato)}</div>
@@ -131,6 +137,7 @@ const Atos = (() => {
   // O fluxo completo fica na aba Renovações da Biblioteca.
   const faixaVencimentos = () => {
     const itens = cache
+      .filter(a => !Renovacoes.ehSuperado(a, cache))
       .map(a => ({ a, venc: Renovacoes.vencimentoDe(a) }))
       .filter(x => x.venc && /credenciamento|aprova/i.test(x.a.natureza ?? ''))
       .map(x => ({ ...x, dias: Renovacoes.diasAte(x.venc.data) }))
@@ -149,7 +156,7 @@ const Atos = (() => {
 
   const render = async box => {
     cache = await carregar();
-    const alertas = cache.filter(a => selo(a));
+    const alertas = cache.filter(a => { const s = selo(a); return s && !s.superado; });
     box.innerHTML = `
       <div class="barra-aba">
         <button class="btn btn-primary" id="novo-ato"><i class="bi bi-plus-lg"></i> Novo ato</button>
@@ -177,9 +184,10 @@ const Atos = (() => {
         const corpo = li.querySelector('[data-acao="editar"]');
         corpo.addEventListener('click', () => formulario(a, recarregar));
         corpo.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target === corpo) formulario(a, recarregar); });
+        const sup = Renovacoes.superadoPor(a, cache);
         Utils.ligarCompartilhar(li, {
           titulo: a.ato,
-          texto: [a.escola, a.municipio, a.natureza, a.modalidade, a.vencimento ? `Vencimento: ${a.vencimento}` : '']
+          texto: [sup ? `Superado por ${sup.ato}` : '', a.escola, a.municipio, a.natureza, a.modalidade, a.vencimento ? `Vencimento: ${a.vencimento}` : '']
             .filter(Boolean).join(' — '),
           url: a.link_oficial || ''
         });

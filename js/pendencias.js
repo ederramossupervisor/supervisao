@@ -27,6 +27,7 @@ const Pendencias = (() => {
     const { data, error } = await Db.client.from('atos_autorizativos').select('*');
     if (error) throw error;
     const itens = data
+      .filter(a => !Renovacoes.ehSuperado(a, data))
       .map(a => ({ a, venc: Renovacoes.vencimentoDe(a) }))
       .filter(x => x.venc)
       .map(x => ({ ...x, d: Renovacoes.diasAte(x.venc.data) }))

@@ -58,6 +58,7 @@ const Escolas = (() => {
     const d = await carregarTudo(escola);
     const hoje = Utils.hojeISO();
     const atosAlerta = d.atos
+      .filter(a => !Renovacoes.ehSuperado(a, d.atos))
       .map(a => ({ a, venc: Renovacoes.vencimentoDe(a) }))
       .filter(x => x.venc)
       .map(x => ({ ...x, dias: Renovacoes.diasAte(x.venc.data) }))
@@ -88,10 +89,13 @@ const Escolas = (() => {
 
       ${secao('Atos autorizativos', d.atos.length, `<ul class="lista">${d.atos.map(a => {
         const venc = Renovacoes.vencimentoDe(a);
+        const sup = Renovacoes.superadoPor(a, d.atos);
+        const vencSup = sup ? Renovacoes.vencimentoDe(sup) : null;
         return `<li class="item"><div class="item-corpo">
           <div class="item-titulo">${Utils.esc(a.ato)}</div>
-          <div class="item-meta">${a.natureza ? `<span>${Utils.esc(a.natureza)}</span>` : ''}${a.modalidade ? `<span>${Utils.esc(a.modalidade)}</span>` : ''}${venc ? `<span>Vencimento: ${Utils.fmtData(Utils.paraISO(venc.data))}${venc.estimado ? ' (estimado)' : ''}</span>` : ''}</div>
-          ${a.alerta ? `<div class="item-obs texto-alerta">${Utils.esc(a.alerta)}</div>` : ''}
+          <div class="item-meta">${a.natureza ? `<span>${Utils.esc(a.natureza)}</span>` : ''}${a.modalidade ? `<span>${Utils.esc(a.modalidade)}</span>` : ''}${venc ? `<span>Vencimento: ${Utils.fmtData(Utils.paraISO(venc.data))}${venc.estimado ? ' (estimado)' : ''}</span>` : ''}${sup ? '<span class="chip chip-historica" title="Ato histórico, já renovado por ato posterior vigente">Superado</span>' : ''}</div>
+          ${sup ? `<div class="item-obs">Superado por ${Utils.esc(sup.ato)}${vencSup ? `, vigente até ${Utils.fmtData(Utils.paraISO(vencSup.data))}` : ''}.</div>` : ''}
+          ${a.alerta && !sup ? `<div class="item-obs texto-alerta">${Utils.esc(a.alerta)}</div>` : ''}
         </div>${a.link_oficial ? `<a class="btn btn-sm btn-primary" href="${Utils.esc(a.link_oficial)}" target="_blank" rel="noopener" aria-label="Abrir link oficial"><i class="bi bi-box-arrow-up-right"></i></a>` : ''}</li>`;
       }).join('')}</ul>`)}
 

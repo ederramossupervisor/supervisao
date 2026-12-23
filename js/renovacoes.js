@@ -30,6 +30,67 @@ const Renovacoes = (() => {
 
   const diasAte = data => Math.round((data - new Date(new Date().setHours(12, 0, 0, 0))) / 86400000);
 
+  // Ato superado: registro histórico cujo vencimento já foi coberto por
+  // ato posterior vigente da mesma escola e da mesma oferta. Sem isso,
+  // a aprovação antiga da EJA do Fioravante (Res. 5.985/2021, até
+  // 31/12/2021) alertava como vencida mesmo renovada pela Res.
+  // 6.669/2023 até 31/12/2027. A comparação é por chaves de oferta,
+  // não por texto solto: EJA presencial ≠ NEEJA, e curso técnico só é
+  // coberto pelo mesmo curso (o EM regular não cobre o técnico).
+  const dobrar = s => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+
+  const chavesOferta = a => {
+    const m = dobrar(a.modalidade);
+    const nat = dobrar(a.natureza);
+    if (!m || m === '—') return [];
+    if (/tempo integral/.test(nat)) return ['tempo-integral'];
+    const tecnico = m.match(/tecnico em (.+?)(?: integrado| subsequente| concomitante|$)/);
+    if (tecnico) return [`tecnico:${tecnico[1].trim().replace(/\s+/g, '-')}`];
+    if (/tecnico|profissional/.test(m)) return ['tecnico'];
+    const chaves = [];
+    const segmento = prefixo => {
+      if (/1[ºo] segmento/.test(m)) chaves.push(`${prefixo}-ef1`);
+      if (/2[ºo] segmento/.test(m)) chaves.push(`${prefixo}-ef2`);
+      if (/ensino medio/.test(m)) chaves.push(`${prefixo}-em`);
+      if (!chaves.length) chaves.push(prefixo);
+    };
+    if (/neeja/.test(m)) { segmento('neeja'); return chaves; }
+    if (/\beja\b/.test(m)) { segmento('eja'); return chaves; }
+    if (/instituicao/.test(m) || /credenciamento/.test(nat)) chaves.push('instituicao');
+    if (/anos iniciais|1[ºo][–-]5[ºo]/.test(m)) chaves.push('ef-iniciais');
+    if (/anos finais|6[ºo][–-]9[ºo]/.test(m)) chaves.push('ef-finais');
+    if (/ensino medio/.test(m)) chaves.push('em');
+    return chaves;
+  };
+
+  const mesmaEscola = (a, b) =>
+    (a.escola_id && b.escola_id && a.escola_id === b.escola_id) ||
+    (dobrar(a.escola) && dobrar(a.escola) === dobrar(b.escola));
+
+  // Devolve o ato posterior vigente que cobre todas as ofertas de `a`,
+  // ou null. Exige natureza de credenciamento/aprovação dos dois lados,
+  // vencimento do posterior ainda vigente e maior que o do antigo.
+  const superadoPor = (a, todos) => {
+    if (!/credenciamento|aprova/.test(dobrar(a.natureza))) return null;
+    const vencA = vencimentoDe(a);
+    const chavesA = chavesOferta(a);
+    if (!vencA || !chavesA.length) return null;
+    const candidatos = (todos ?? []).filter(b => {
+      if (b === a || (a.id && b.id === a.id)) return false;
+      if (!mesmaEscola(a, b)) return false;
+      if (!/credenciamento|aprova/.test(dobrar(b.natureza))) return false;
+      if (a.ano && b.ano && b.ano < a.ano) return false;
+      const vencB = vencimentoDe(b);
+      if (!vencB || vencB.data <= vencA.data || diasAte(vencB.data) < 0) return false;
+      const chavesB = chavesOferta(b);
+      return chavesA.every(c => chavesB.includes(c));
+    });
+    if (!candidatos.length) return null;
+    return candidatos.sort((x, y) => (y.ano ?? 0) - (x.ano ?? 0) || vencimentoDe(y).data - vencimentoDe(x).data)[0];
+  };
+
+  const ehSuperado = (a, todos) => !!superadoPor(a, todos);
+
   // Janela de protocolo (abril/outubro, Res. 9.110/2025) cuja vigência
   // resultante melhor cobre o vencimento: abril/Y vige de jan/Y+1;
   // outubro/Y vige de jul/Y+1. Escolhe a janela mais tardia com protocolo
@@ -133,7 +194,7 @@ const Renovacoes = (() => {
   const sugestoes = () => {
     const comFluxo = new Set(renovacoes.filter(r => r.status !== 'concluida').map(r => r.ato_id));
     return atos
-      .filter(a => /credenciamento|aprova/i.test(a.natureza ?? '') && vencimentoDe(a) && !comFluxo.has(a.id))
+      .filter(a => /credenciamento|aprova/i.test(a.natureza ?? '') && vencimentoDe(a) && !comFluxo.has(a.id) && !ehSuperado(a, atos))
       .map(a => ({ ato: a, venc: vencimentoDe(a) }))
       .sort((x, y) => x.venc.data - y.venc.data);
   };
@@ -288,5 +349,5 @@ const Renovacoes = (() => {
     });
   };
 
-  return { render, vencimentoDe, diasAte, janelaIdeal, tituloRenovacao, etapasPadrao };
+  return { render, vencimentoDe, diasAte, janelaIdeal, tituloRenovacao, etapasPadrao, chavesOferta, superadoPor, ehSuperado };
 })();

@@ -35,7 +35,7 @@ const Busca = (() => {
     },
     {
       id: 'atos', rotulo: 'Atos das escolas', icone: 'bi-award',
-      campos: a => ({ titulo: a.ato, corpo: a.observacoes, extra: `${a.escola} ${a.municipio ?? ''} ${a.natureza ?? ''} ${a.modalidade ?? ''} ${a.alerta ?? ''}` })
+      campos: a => ({ titulo: a.ato, corpo: a.observacoes, extra: `${a.escola} ${a.municipio ?? ''} ${a.natureza ?? ''} ${a.modalidade ?? ''} ${a.alerta ?? ''} ${a._superadoPor ? `superado por ${a._superadoPor}` : ''}` })
     },
     {
       id: 'edocs', rotulo: 'E-Docs', icone: 'bi-archive',
@@ -59,7 +59,9 @@ const Busca = (() => {
       Db.client.from('documentos_gerados').select('*').order('gerado_em', { ascending: false })
     ]);
     respostas.forEach(r => { if (r.error) throw r.error; });
-    dados = { notas: respostas[0].data, pareceres: respostas[1].data, legislacoes: respostas[2].data, modelos: respostas[3].data, atos: respostas[4].data, edocs: respostas[5].data, gerados: respostas[6].data };
+    const atos = respostas[4].data;
+    atos.forEach(a => { a._superadoPor = Renovacoes.superadoPor(a, atos)?.ato ?? null; });
+    dados = { notas: respostas[0].data, pareceres: respostas[1].data, legislacoes: respostas[2].data, modelos: respostas[3].data, atos, edocs: respostas[5].data, gerados: respostas[6].data };
     carregadoEm = Date.now();
     return dados;
   };
@@ -140,7 +142,7 @@ const Busca = (() => {
       pareceres: `<span class="chip chip-tipo">${Utils.esc(reg.tema)}</span><span>${Utils.esc(Utils.escolaCurta(reg.escolas?.nome))}</span><span>${Utils.fmtData(reg.data_documento)}</span>`,
       legislacoes: `<span class="chip chip-tipo">${Utils.esc(`${reg.tipo}${reg.numero ? ` nº ${reg.numero}` : ''}${reg.ano ? `/${reg.ano}` : ''}`)}</span>${reg.vigencia === 'historica' ? '<span class="chip chip-historica" title="Legislação histórica: não está mais em vigor">Histórica</span>' : ''}${reg.tema ? `<span>${Utils.esc(reg.tema)}</span>` : ''}`,
       modelos: `<span class="chip chip-tipo">${Utils.esc(reg.categoria)}</span><span>${Utils.esc(reg.nome_arquivo)}</span>`,
-      atos: `<span class="chip chip-tipo">${Utils.esc(Utils.escolaCurta(reg.escola))}</span>${reg.modalidade ? `<span>${Utils.esc(reg.modalidade)}</span>` : ''}${reg.vencimento ? `<span>Vencimento: ${Utils.esc(reg.vencimento)}</span>` : ''}`,
+      atos: `<span class="chip chip-tipo">${Utils.esc(Utils.escolaCurta(reg.escola))}</span>${reg._superadoPor ? '<span class="chip chip-historica" title="Ato histórico, já renovado por ato posterior vigente">Superado</span>' : ''}${reg.modalidade ? `<span>${Utils.esc(reg.modalidade)}</span>` : ''}${reg.vencimento ? `<span>Vencimento: ${Utils.esc(reg.vencimento)}</span>` : ''}`,
       edocs: `<span class="chip chip-tipo">${Utils.esc(reg.tipo)}</span><span>${Utils.esc(reg.numero)}</span>${reg.escolas ? `<span>${Utils.esc(Utils.escolaCurta(reg.escolas.nome))}</span>` : ''}`,
       gerados: `<span class="chip chip-tipo">${Utils.esc(reg.tipo)}</span><span>${Utils.esc(Utils.escolaCurta(reg.escola_nome))}</span><span>${reg.status_edocs === 'encontrado' ? `E-Docs ${Utils.esc(reg.codigo_edocs ?? '')}` : reg.status_edocs === 'aguardando' ? 'Aguardando E-Docs' : 'Não localizado no E-Docs'}</span>`
     }[g.id];
