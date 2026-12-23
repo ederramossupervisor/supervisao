@@ -468,3 +468,26 @@ mark { background: #FFE9A6; color: inherit; padding: 0 1px; border-radius: 2px; 
 .prot-progresso { flex: 1 1 auto; height: .7rem; background: var(--bs-tertiary-bg, #e9ecef); border-radius: 999px; overflow: hidden; }
 .prot-progresso-barra { height: 100%; background: var(--bs-success, #198754); border-radius: 999px; transition: width .25s ease; }
 .prot-progresso-rotulo { flex: 0 0 auto; font-size: .85rem; font-weight: 600; }
+
+/* Gestão à Vista + Auditoria de atos (Etapa 1 GENPRO) */
+.gv-resumo { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin: 12px 0; }
+.gv-resumo-item { border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; display: flex; flex-direction: column; min-width: 0; }
+.gv-resumo-item strong { font-size: 1.35rem; line-height: 1.1; }
+.gv-resumo-item span { color: var(--ink-2); font-size: .88rem; }
+.gv-filtros { display: grid; grid-template-columns: 1fr; gap: 10px; margin-bottom: 12px; }
+.gv-filtros .form-select, .gv-item-campos .form-select, .gv-item-campos .form-control { font-size: 16px; min-height: 44px; }
+.gv-check { display: flex; align-items: center; gap: 10px; min-height: 44px; cursor: pointer; }
+.gv-check .form-check-input { flex: 0 0 auto; width: 1.5rem; height: 1.5rem; margin: 0; }
+.gv-acoes { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 12px; }
+.gv-acoes .btn { min-height: 44px; }
+.gv-atos-ref { margin: 6px 0 0; padding-left: 18px; overflow-wrap: anywhere; }
+.gv-item-campos { display: grid; grid-template-columns: 1fr; gap: 10px; margin-top: 10px; }
+.gv-historico { margin-top: 10px; font-size: .9rem; color: var(--ink-2); }
+.gv-historico summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; font-weight: 600; }
+.gv-historico ul { margin: 4px 0 0; padding-left: 18px; overflow-wrap: anywhere; }
+@media (min-width: 576px) {
+  .gv-resumo { grid-template-columns: repeat(4, 1fr); }
+  .gv-filtros { grid-template-columns: repeat(3, 1fr); align-items: end; }
+  .gv-item-campos { grid-template-columns: 1fr 1fr; }
+  .gv-campo-largo { grid-column: 1 / -1; }
+}
