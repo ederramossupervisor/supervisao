@@ -790,11 +790,15 @@ const Regulacao = (() => {
         <button role="tab" data-aba="pasta" class="${aba === 'pasta' ? 'ativa' : ''}" aria-selected="${aba === 'pasta'}">Pasta documental</button>
         <button role="tab" data-aba="notificacoes" class="${aba === 'notificacoes' ? 'ativa' : ''}" aria-selected="${aba === 'notificacoes'}">Notificações</button>
         <button role="tab" data-aba="demandas" class="${aba === 'demandas' ? 'ativa' : ''}" aria-selected="${aba === 'demandas'}">Demandas</button>
+        <button role="tab" data-aba="calendario-regimento" class="${aba === 'calendario-regimento' ? 'ativa' : ''}" aria-selected="${aba === 'calendario-regimento'}">Calendário/Regimento</button>
+        <button role="tab" data-aba="vida-escolar" class="${aba === 'vida-escolar' ? 'ativa' : ''}" aria-selected="${aba === 'vida-escolar'}">Vida escolar</button>
       </div>
       <div id="reg-conteudo"></div>`;
     box.querySelectorAll('[data-aba]').forEach(b => b.onclick = () => { aba = b.dataset.aba; render(box); });
     if (aba === 'visita') desenharVisita(box);
     else if (aba === 'pasta') desenharPasta(box);
+    else if (aba === 'calendario-regimento') await CalendarioRegimentoVida.renderFluxos(box.querySelector('#reg-conteudo'), dados.escolasObj);
+    else if (aba === 'vida-escolar') await CalendarioRegimentoVida.renderVida(box.querySelector('#reg-conteudo'), dados.escolasObj);
     else await NotificacoesDemandas.desenhar(box.querySelector('#reg-conteudo'), aba, {
       escolasObj: dados.escolasObj, visitas: dados.visitas, pastas: dados.pastas
     });
@@ -808,11 +812,17 @@ const Regulacao = (() => {
     if (id) NotificacoesDemandas.abrirNotificacao(id);
     location.hash = '#regulacao';
   };
+  const abrirCalendarioRegimento = id => {
+    aba = 'calendario-regimento';
+    if (id) CalendarioRegimentoVida.abrirFluxo(id);
+    location.hash = '#regulacao';
+  };
+  const abrirVidaEscolar = () => { aba = 'vida-escolar'; location.hash = '#regulacao'; };
   const abrirDemandas = id => {
     aba = 'demandas';
     if (id) NotificacoesDemandas.abrirDemanda(id);
     location.hash = '#regulacao';
   };
 
-  return { render, itensVisita, itensPasta, progressoVisita, progressoPasta, gerarTermo, abrirVisita, abrirPasta, abrirNotificacoes, abrirDemandas };
+  return { render, itensVisita, itensPasta, progressoVisita, progressoPasta, gerarTermo, abrirVisita, abrirPasta, abrirNotificacoes, abrirDemandas, abrirCalendarioRegimento, abrirVidaEscolar };
 })();

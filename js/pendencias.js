@@ -146,6 +146,23 @@ const Pendencias = (() => {
       itens, 'demandas', data.some(d => d.prazo_resposta < hoje));
   };
 
+
+  const calendarioRegimento = async () => {
+    const hoje = Utils.hojeISO();
+    const limite = Utils.paraISO(new Date(Date.now() + 14 * 864e5));
+    const { data, error } = await Db.client.from('aprovacoes_calendario_regimento')
+      .select('tipo, escola, situacao, prazo, ano_letivo')
+      .in('situacao', ['em_elaboracao', 'aguardando_escola', 'em_analise', 'em_diligencia'])
+      .not('prazo', 'is', null).lte('prazo', limite).order('prazo');
+    if (error) throw error;
+    const itens = data.map(fl => {
+      const d = dias(fl.prazo);
+      return `<strong>${Utils.esc(Utils.escolaCurta(fl.escola))}</strong> — ${fl.tipo === 'regimento' ? 'regimento' : 'calendário'}${fl.ano_letivo ? ` ${fl.ano_letivo}` : ''} ${d < 0 ? `<span class="texto-alerta">com prazo vencido há ${-d} dias</span>` : d === 0 ? 'com prazo vencendo hoje' : `com prazo em ${d} dias`} (${Utils.fmtData(fl.prazo)})`;
+    });
+    return bloco('bi-calendar3', 'Calendário/regimento com prazo próximo ou vencido', data.length,
+      itens, 'calendario_regimento', data.some(fl => fl.prazo < hoje));
+  };
+
   const ACOES = {
     atos: () => Biblioteca.abrir('atos'),
     renovacoes: () => Biblioteca.abrir('renovacoes'),
@@ -154,13 +171,14 @@ const Pendencias = (() => {
     tarefas: () => { location.hash = '#tarefas'; },
     agenda: () => { location.hash = '#agenda'; },
     notificacoes: () => Regulacao.abrirNotificacoes(),
-    demandas: () => Regulacao.abrirDemandas()
+    demandas: () => Regulacao.abrirDemandas(),
+    calendario_regimento: () => Regulacao.abrirCalendarioRegimento()
   };
 
   // Conteúdo do painel + total + urgência, para o bloco da tela Hoje.
   const dados = async () => {
     const vazio = { html: '', total: 0, urgente: false };
-    const partes = await Promise.all([atos, renovacoes, gerados, cadeja, tarefas, visitas, notificacoes, demandas]
+    const partes = await Promise.all([atos, renovacoes, gerados, cadeja, tarefas, visitas, notificacoes, demandas, calendarioRegimento]
       .map(fn => fn().catch(e => { console.error(e); return vazio; })));
     const blocos = partes.filter(x => x.html);
     const total = partes.reduce((soma, x) => soma + x.total, 0);

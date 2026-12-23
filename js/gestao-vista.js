@@ -41,7 +41,9 @@ const GestaoVista = (() => {
     visita_secretaria: 'Visita à secretaria',
     pasta_documental: 'Pasta documental',
     notificacao: 'Notificação de não conformidade',
-    demanda: 'Demanda específica'
+    demanda: 'Demanda específica',
+    calendario_regimento: 'Calendário/Regimento',
+    vida_escolar: 'Vida escolar'
   };
 
   const TIPOS_GERADO = {
@@ -345,6 +347,59 @@ const GestaoVista = (() => {
       }));
     }
 
+    // Etapa 4 GENPRO: fluxos de aprovação de calendário/regimento
+    // (art. 24) em aberto/atrasados e casos de vida escolar
+    // (art. 23, XXII). Caso sigiloso NUNCA vira linha individual:
+    // só contagem genérica, sem escola/instituto/resumo (vale para
+    // tela, CSV e texto para a GENPRO).
+    for (const fl of dados.fluxosCalReg || []) {
+      if (!noEscopo(fl.escola)) continue;
+      const itens = fl.itens || [];
+      const feitos = itens.filter(i => i.situacao && i.situacao !== 'pendente').length;
+      const aberto = !['aprovado', 'arquivado'].includes(fl.situacao);
+      const atrasado = aberto && fl.prazo && fl.prazo < Utils.hojeISO();
+      linhas.push(linha({
+        id: `calendario_regimento:${fl.id}`, fonte: 'calendario_regimento', refId: fl.id, escola: fl.escola,
+        tipo: fl.tipo === 'regimento' ? 'Aprovação do regimento escolar (art. 24)' : 'Aprovação do calendário escolar (art. 24)',
+        titulo: fl.titulo, codigo: fl.codigo_edocs || '',
+        situacao: !aberto ? 'concluido' : atrasado ? 'divergencia' : fl.situacao === 'aguardando_escola' || fl.situacao === 'em_diligencia' ? 'aguardando_escola' : 'em_andamento',
+        etapa: `${(typeof CalendarioRegimentoVida !== 'undefined' && CalendarioRegimentoVida.SIT_FLUXO[fl.situacao]) || fl.situacao} · ${feitos}/${itens.length} itens do checklist${atrasado ? ' · prazo vencido' : ''}`,
+        responsavel: fl.situacao === 'aguardando_escola' || fl.situacao === 'em_diligencia' || fl.situacao === 'em_elaboracao' ? 'Escola' : 'Supervisor',
+        prazoTexto: fl.prazo ? `Prazo: ${Utils.fmtData(fl.prazo)}` : fl.data_aprovacao ? `Aprovado em ${Utils.fmtData(fl.data_aprovacao)}` : '',
+        prazoData: fl.prazo || fl.data_aprovacao || null,
+        genpro: 'nao', destino: 'SRE/escola'
+      }));
+    }
+    const casosAbertos = (dados.casosVida || [])
+      .filter(c => !['concluido', 'arquivado'].includes(c.situacao));
+    for (const c of casosAbertos.filter(x => x.sigilo !== 'sigiloso')) {
+      if (c.escola && !noEscopo(c.escola)) continue;
+      linhas.push(linha({
+        id: `vida_escolar:${c.id}`, fonte: 'vida_escolar', refId: c.id,
+        escola: c.escola || 'Sem escola relacionada',
+        tipo: `Regularização da vida escolar (art. 23, XXII) — ${(typeof CalendarioRegimentoVida !== 'undefined' && CalendarioRegimentoVida.INSTITUTOS[c.instituto]) || c.instituto}`,
+        titulo: c.resumo,
+        situacao: c.situacao === 'aguardando_escola' ? 'aguardando_escola' : 'em_andamento',
+        etapa: c.situacao, responsavel: 'Supervisor',
+        prazoTexto: c.data_orientacao ? `Orientação de ${Utils.fmtData(c.data_orientacao)}` : '',
+        prazoData: c.data_orientacao || null,
+        genpro: 'nao', destino: 'SRE/escola'
+      }));
+    }
+    const casosSigilosos = casosAbertos.filter(x => x.sigilo === 'sigiloso');
+    if (casosSigilosos.length) {
+      linhas.push(linha({
+        id: 'vida_escolar:sigilosos', fonte: 'vida_escolar', refId: '',
+        escola: 'Sigilo',
+        tipo: 'Regularização da vida escolar sigilosa (art. 23, XXII)',
+        titulo: `${casosSigilosos.length} caso${casosSigilosos.length > 1 ? 's' : ''} sigiloso${casosSigilosos.length > 1 ? 's' : ''} em aberto (conteúdo não exibido)`,
+        situacao: 'em_andamento',
+        etapa: 'Acompanhamento restrito ao supervisor (Regulação → Vida escolar)',
+        responsavel: 'Supervisor', prazoTexto: '', prazoData: null,
+        genpro: 'nao', destino: 'SRE/escola'
+      }));
+    }
+
     return linhas.sort((x, y) =>
       (y.aberto - x.aberto) ||
       String(x.prazoData || '9999-12-31').localeCompare(String(y.prazoData || '9999-12-31')) ||
@@ -406,7 +461,7 @@ const GestaoVista = (() => {
   const f = { escola: '', situacao: '', fonte: '', encerrados: false };
 
   const carregar = async () => {
-    const [rr, rp, rg, ra, rau, re, rv, rpd, rnot, rdem] = await Promise.all([
+    const [rr, rp, rg, ra, rau, re, rv, rpd, rnot, rdem, rflux, rcasos] = await Promise.all([
       Db.client.from('renovacoes').select('*').order('vencimento_data', { ascending: true, nullsFirst: false }),
       Db.client.from('protocolo_acompanhamentos').select('*').order('vencimento_data', { ascending: true, nullsFirst: false }),
       Db.client.from('documentos_gerados').select('*').order('gerado_em', { ascending: false }),
@@ -416,7 +471,9 @@ const GestaoVista = (() => {
       Db.client.from('visitas_secretaria').select('*').order('data_visita', { ascending: false }),
       Db.client.from('pastas_documentais').select('*').order('escola'),
       Db.client.from('notificacoes_nao_conformidade').select('*').order('created_at', { ascending: false }),
-      Db.client.from('demandas_especificas').select('*').order('data_recebimento', { ascending: false })
+      Db.client.from('demandas_especificas').select('*').order('data_recebimento', { ascending: false }),
+      Db.client.from('aprovacoes_calendario_regimento').select('*').order('created_at', { ascending: false }),
+      Db.client.from('casos_vida_escolar').select('*').order('data_orientacao', { ascending: false })
     ]);
     for (const r of [rr, rp, rg, ra, re]) if (r.error) throw r.error;
     avisoAuditoria = rau.error ? 'A tabela de auditorias ainda não respondeu; os processos seguem disponíveis.' : '';
@@ -443,6 +500,7 @@ const GestaoVista = (() => {
       atos: ra.data || [], auditorias: rau.error ? [] : (rau.data || []),
       visitas: rv.error ? [] : (rv.data || []), pastas: rpd.error ? [] : (rpd.data || []),
       notificacoes: rnot.error ? [] : (rnot.data || []), demandas: rdem.error ? [] : (rdem.data || []),
+      fluxosCalReg: rflux.error ? [] : (rflux.data || []), casosVida: rcasos.error ? [] : (rcasos.data || []),
       escolas: escolas.map(e => e.nome), escolasObj: escolas
     };
     return dados;
@@ -575,6 +633,8 @@ const GestaoVista = (() => {
     else if (fonte === 'pasta_documental' && typeof Regulacao !== 'undefined') Regulacao.abrirPasta(refId);
     else if (fonte === 'notificacao' && typeof Regulacao !== 'undefined') Regulacao.abrirNotificacoes(refId);
     else if (fonte === 'demanda' && typeof Regulacao !== 'undefined') Regulacao.abrirDemandas(refId || undefined);
+    else if (fonte === 'calendario_regimento' && typeof Regulacao !== 'undefined') Regulacao.abrirCalendarioRegimento(refId);
+    else if (fonte === 'vida_escolar' && typeof Regulacao !== 'undefined') Regulacao.abrirVidaEscolar();
   };
 
   const desenharProcessos = box => {
