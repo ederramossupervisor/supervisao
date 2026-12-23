@@ -124,12 +124,13 @@ const Hoje = (() => {
     const visitasHoje = ag.data.filter(a => a.data === hoje).length;
     const tarefasAtrasadas = tarefasTodas.filter(t => t.prazo && t.prazo < hoje).length;
 
-    const [avisoCircuito, notas, avisoNotif, painel, marcos] = await Promise.all([
+    const [avisoCircuito, notas, avisoNotif, painel, marcos, prazosResumo] = await Promise.all([
       Circuito.aviso().catch(e => { console.error(e); return ''; }),
       situacaoNotas(hoje, ag.data.filter(a => a.data === hoje)),
       Notificacoes.aviso().catch(() => ''),
       Pendencias.dados().catch(e => { console.error(e); return { html: '', total: 0, urgente: false }; }),
-      proximosMarcos(hoje)
+      proximosMarcos(hoje),
+      Prazos.resumo().catch(e => { console.error(e); return null; })
     ]);
 
     // Só as visitas de hoje mostram se já têm nota
@@ -179,6 +180,13 @@ const Hoje = (() => {
         <h1 class="data-hoje">${Utils.dataLonga(new Date())}</h1>
         <p class="hoje-resumo">${resumo}</p>
       </div>
+
+      <a class="hoje-prazos" href="#prazos">
+        <span class="hoje-prazos-nome"><i class="bi bi-hourglass-split"></i> Central de prazos</span>
+        <span class="hoje-prazos-meta">${prazosResumo
+          ? `${prazosResumo.vencidos ? `<strong class="texto-alerta">${prazosResumo.vencidos} vencido${prazosResumo.vencidos > 1 ? 's' : ''}/aguardando</strong> · ` : ''}${prazosResumo.proximos30} nos próximos 30 dias`
+          : 'vencidos e próximos 7/30/90 dias'} <i class="bi bi-chevron-right" aria-hidden="true"></i></span>
+      </a>
 
       <div class="hoje-blocos">
         ${blocoHtml('pendencias', 'bi-exclamation-circle', 'Pendências', painel.total, corpoPendencias, { urgente: painel.urgente })}

@@ -1,6 +1,7 @@
 const App = (() => {
   const ROTAS = {
     hoje:    { rotulo: 'Hoje',    icone: 'bi-house-door',    modulo: Hoje },
+    prazos:  { rotulo: 'Prazos',  icone: 'bi-hourglass-split', modulo: Prazos },
     tarefas: { rotulo: 'Tarefas', icone: 'bi-check2-square', modulo: Tarefas },
     agenda:  { rotulo: 'Agenda',  icone: 'bi-calendar-event', modulo: Agenda },
     notas:   { rotulo: 'Notas',   icone: 'bi-journal-text',  modulo: Notas },
@@ -47,7 +48,7 @@ const App = (() => {
   // No celular a barra inferior mostra só os principais; o resto vai para o menu "Mais".
   // No computador a lateral mostra todos os itens de navegação, como antes.
   const PRINCIPAIS = ['hoje', 'escolas', 'calendario', 'biblioteca'];
-  const NO_MAIS = ['gerador', 'gestao', 'regulacao', 'protocolo', 'tarefas', 'agenda', 'notas', 'pareceres', 'busca', 'cadeja', 'roteiro', 'circuito', 'lembretes', 'conta'];
+  const NO_MAIS = ['prazos', 'gerador', 'gestao', 'regulacao', 'protocolo', 'tarefas', 'agenda', 'notas', 'pareceres', 'busca', 'cadeja', 'roteiro', 'circuito', 'lembretes', 'conta'];
 
   const desenharNav = () => {
     document.getElementById('nav').innerHTML =
