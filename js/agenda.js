@@ -144,7 +144,7 @@ const Agenda = (() => {
       corpo: `
         <form id="f-ag" novalidate>
           <label class="form-label" for="fa-escola">Escola <span class="text-muted">(opcional)</span></label>
-          <select id="fa-escola" name="escola_id" class="form-select mb-3">${App.opcoesEscolas(a?.escola_id, 'Sem escola (compromisso pessoal)')}</select>
+          <select id="fa-escola" name="escola_id" class="form-select mb-3">${App.opcoesEscolas(a?.escola_id ?? preset.escola_id, 'Sem escola (compromisso pessoal)')}</select>
           <div class="row g-3 mb-3">
             <div class="col-12 col-sm-4">
               <label class="form-label" for="fa-data">Data</label>
@@ -167,9 +167,9 @@ const Agenda = (() => {
             <option value="seguintes">Este e os próximos da série</option>
           </select>` : ''}
           <label class="form-label" for="fa-vt">VT do Circuito</label>
-          <select id="fa-vt" name="vt_id" class="form-select mb-3"><option value="${a?.vt_id ?? ''}">${a?.vt_id ? 'Carregando…' : 'Não é VT do Circuito'}</option></select>
+          <select id="fa-vt" name="vt_id" class="form-select mb-3"><option value="${a?.vt_id ?? preset.vt_id ?? ''}">${a?.vt_id || preset.vt_id ? 'Carregando…' : 'Não é VT do Circuito'}</option></select>
           <label class="form-label" for="fa-fin">Finalidade</label>
-          <input id="fa-fin" name="finalidade" class="form-control mb-3" placeholder="Ex.: Execução III" required value="${Utils.esc(a?.finalidade)}">
+          <input id="fa-fin" name="finalidade" class="form-control mb-3" placeholder="Ex.: Execução III" required value="${Utils.esc(a?.finalidade ?? preset.finalidade)}">
           <label class="form-label" for="fa-tipo">Tipo</label>
           <input id="fa-tipo" name="tipo" class="form-control mb-3" list="tipos-ag" value="${Utils.esc(a?.tipo ?? 'Circuito de Gestão')}">
           <datalist id="tipos-ag">${TIPOS.map(t => `<option value="${t}">`).join('')}</datalist>
@@ -266,7 +266,7 @@ const Agenda = (() => {
     const atualizarVeic = () => { grupoVeic.hidden = !chkPrecisa.checked; };
     chkPrecisa.addEventListener('change', atualizarVeic);
     atualizarVeic();
-    Circuito.ligarSelect(el.querySelector('#f-ag'), a?.vt_id);
+    Circuito.ligarSelect(el.querySelector('#f-ag'), a?.vt_id ?? preset.vt_id);
     setTimeout(() => el.querySelector('#fa-escola')?.focus(), 300);
   };
 
@@ -533,5 +533,9 @@ const Agenda = (() => {
     formulario(data, aoMudar);
   };
 
-  return { render, itemHtml, titulo, ligarVeiculo, ligarNotas, ligarTarefas, comNota, precisaVeiculo, abrirPorId };
+  // Novo agendamento já como VT do Circuito de uma escola (painel do Circuito)
+  const novaVt = ({ escolaId, vtId, finalidade }, aoMudar = () => {}) =>
+    formulario(null, aoMudar, { escola_id: escolaId, vt_id: vtId, finalidade });
+
+  return { render, itemHtml, titulo, ligarVeiculo, ligarNotas, ligarTarefas, comNota, precisaVeiculo, abrirPorId, novaVt };
 })();

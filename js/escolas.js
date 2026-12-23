@@ -169,5 +169,12 @@ const Escolas = (() => {
     if (escola) await detalhe(view, escola);
   };
 
-  return { render };
+  // Abre a página já numa escola (usado pelo painel do Circuito)
+  const abrir = id => {
+    if (id) selecionada = id;
+    if (location.hash === '#escolas') App.recarregar();
+    else location.hash = '#escolas';
+  };
+
+  return { render, abrir };
 })();

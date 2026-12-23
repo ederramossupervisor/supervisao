@@ -13,7 +13,7 @@ const App = (() => {
     protocolo: { rotulo: 'Protocolo', icone: 'bi-clipboard2-check', modulo: Protocolo },
     gestao: { rotulo: 'Gestão à Vista', icone: 'bi-clipboard-data', modulo: GestaoVista },
     regulacao: { rotulo: 'Regulação', icone: 'bi-clipboard-check', modulo: Regulacao },
-    circuito: { rotulo: 'Circuito', icone: 'bi-flag', modulo: Circuito, nav: false },
+    circuito: { rotulo: 'Circuito de Gestão', icone: 'bi-flag', modulo: Circuito },
     conta: { rotulo: 'Conta', icone: 'bi-person-circle', modulo: Conta, nav: false },
     roteiro: { rotulo: 'Roteiro', icone: 'bi-list-check', modulo: Roteiro, nav: false },
     lembretes: { rotulo: 'Lembretes', icone: 'bi-bell', modulo: Lembretes, nav: false },
