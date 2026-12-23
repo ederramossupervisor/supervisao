@@ -37,7 +37,9 @@ const GestaoVista = (() => {
     protocolo: 'Protocolo',
     gerado: 'Documento gerado',
     ato: 'Ato autorizativo',
-    auditoria: 'Auditoria de atos'
+    auditoria: 'Auditoria de atos',
+    visita_secretaria: 'Visita à secretaria',
+    pasta_documental: 'Pasta documental'
   };
 
   const TIPOS_GERADO = {
@@ -230,6 +232,49 @@ const GestaoVista = (() => {
       }));
     }
 
+    // Etapa 2 GENPRO: visita à secretaria e pasta documental entram
+    // no painel somente leitura (divergência/falta aberta), sem
+    // duplicar o registro da área Regulação.
+    for (const v of dados.visitas || []) {
+      if (!noEscopo(v.escola)) continue;
+      const itens = v.itens || [];
+      const conferidos = itens.filter(i => i.situacao && i.situacao !== 'pendente').length;
+      const divergentes = itens.filter(i => i.situacao === 'divergente');
+      const prazos = divergentes.map(i => i.prazo).filter(Boolean).sort();
+      const aberta = !v.status || v.status === 'em_andamento';
+      linhas.push(linha({
+        id: `visita_secretaria:${v.id}`, fonte: 'visita_secretaria', refId: v.id, escola: v.escola,
+        tipo: 'Visita in loco à secretaria',
+        titulo: v.titulo,
+        situacao: !aberta ? 'concluido' : divergentes.length ? 'divergencia' : 'em_andamento',
+        etapa: `${conferidos}/${itens.length} itens verificados${divergentes.length ? ` · ${divergentes.length} divergência${divergentes.length > 1 ? 's' : ''} aberta${divergentes.length > 1 ? 's' : ''}` : ''}`,
+        responsavel: 'Supervisor',
+        prazoTexto: prazos.length ? `Prazo da providência: ${Utils.fmtData(prazos[0])}` : (v.data_visita ? `Visita de ${Utils.fmtData(v.data_visita)}` : ''),
+        prazoData: prazos[0] || v.data_visita || null,
+        genpro: 'nao', destino: 'SRE/escola'
+      }));
+    }
+
+    for (const pasta of dados.pastas || []) {
+      if (!noEscopo(pasta.escola)) continue;
+      const itens = pasta.itens || [];
+      const conferidos = itens.filter(i => i.situacao && i.situacao !== 'pendente').length;
+      const faltam = itens.filter(i => i.situacao === 'falta').length;
+      const datas = itens.map(i => i.data_conferencia).filter(Boolean).sort();
+      const aberta = !pasta.status || pasta.status === 'em_andamento';
+      linhas.push(linha({
+        id: `pasta_documental:${pasta.id}`, fonte: 'pasta_documental', refId: pasta.id, escola: pasta.escola,
+        tipo: 'Pasta documental da escola (art. 23, VII)',
+        titulo: pasta.titulo,
+        situacao: !aberta || (conferidos === itens.length && !faltam) ? 'concluido' : faltam ? 'divergencia' : 'em_andamento',
+        etapa: `${conferidos}/${itens.length} pastas conferidas${faltam ? ` · ${faltam} falta${faltam > 1 ? 'm' : ''}` : ''}`,
+        responsavel: 'Supervisor',
+        prazoTexto: datas.length ? `Última conferência: ${Utils.fmtData(datas[datas.length - 1])}` : '',
+        prazoData: datas.length ? datas[datas.length - 1] : null,
+        genpro: 'nao', destino: 'SRE/escola'
+      }));
+    }
+
     return linhas.sort((x, y) =>
       (y.aberto - x.aberto) ||
       String(x.prazoData || '9999-12-31').localeCompare(String(y.prazoData || '9999-12-31')) ||
@@ -291,13 +336,15 @@ const GestaoVista = (() => {
   const f = { escola: '', situacao: '', fonte: '', encerrados: false };
 
   const carregar = async () => {
-    const [rr, rp, rg, ra, rau, re] = await Promise.all([
+    const [rr, rp, rg, ra, rau, re, rv, rpd] = await Promise.all([
       Db.client.from('renovacoes').select('*').order('vencimento_data', { ascending: true, nullsFirst: false }),
       Db.client.from('protocolo_acompanhamentos').select('*').order('vencimento_data', { ascending: true, nullsFirst: false }),
       Db.client.from('documentos_gerados').select('*').order('gerado_em', { ascending: false }),
       Db.client.from('atos_autorizativos').select('*'),
       Db.client.from('auditorias_atos').select('*').order('data_auditoria', { ascending: false }),
-      Db.client.from('escolas').select('id,nome').eq('ativa', true).order('nome')
+      Db.client.from('escolas').select('id,nome').eq('ativa', true).order('nome'),
+      Db.client.from('visitas_secretaria').select('*').order('data_visita', { ascending: false }),
+      Db.client.from('pastas_documentais').select('*').order('escola')
     ]);
     for (const r of [rr, rp, rg, ra, re]) if (r.error) throw r.error;
     avisoAuditoria = rau.error ? 'A tabela de auditorias ainda não respondeu; os processos seguem disponíveis.' : '';
@@ -322,6 +369,7 @@ const GestaoVista = (() => {
     dados = {
       renovacoes: rr.data || [], protocolos: rp.data || [], gerados: rg.data || [],
       atos: ra.data || [], auditorias: rau.error ? [] : (rau.data || []),
+      visitas: rv.error ? [] : (rv.data || []), pastas: rpd.error ? [] : (rpd.data || []),
       escolas: escolas.map(e => e.nome), escolasObj: escolas
     };
     return dados;
@@ -450,6 +498,8 @@ const GestaoVista = (() => {
     else if (fonte === 'ato') Biblioteca.abrir('atos');
     else if (fonte === 'gerado') Biblioteca.abrir('gerados');
     else if (fonte === 'auditoria') { aba = 'auditoria'; abertoId = refId; render(box); }
+    else if (fonte === 'visita_secretaria' && typeof Regulacao !== 'undefined') Regulacao.abrirVisita(refId);
+    else if (fonte === 'pasta_documental' && typeof Regulacao !== 'undefined') Regulacao.abrirPasta(refId);
   };
 
   const desenharProcessos = box => {

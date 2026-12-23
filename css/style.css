@@ -491,3 +491,11 @@ mark { background: #FFE9A6; color: inherit; padding: 0 1px; border-radius: 2px; 
   .gv-item-campos { grid-template-columns: 1fr 1fr; }
   .gv-campo-largo { grid-column: 1 / -1; }
 }
+
+/* Regulação: visita à secretaria + pasta documental (Etapa 2 GENPRO) */
+.reg-campos { display: grid; grid-template-columns: 1fr; gap: 10px; }
+.reg-campos .form-select, .reg-campos .form-control { font-size: 16px; min-height: 44px; }
+.reg-termo { font-size: 16px; line-height: 1.45; max-width: 100%; }
+@media (min-width: 576px) {
+  .reg-campos { grid-template-columns: 1fr 1fr; }
+}
