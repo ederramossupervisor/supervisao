@@ -8,6 +8,7 @@ const App = (() => {
     escolas: { rotulo: 'Escolas', icone: 'bi-buildings', modulo: Escolas },
     calendario: { rotulo: 'Calendário', icone: 'bi-calendar3', modulo: Calendario },
     pareceres: { rotulo: 'Pareceres', icone: 'bi-file-earmark-text', modulo: Pareceres },
+    gerador: { rotulo: 'Gerador', icone: 'bi-file-earmark-plus', modulo: Gerador },
     protocolo: { rotulo: 'Protocolo', icone: 'bi-clipboard2-check', modulo: Protocolo },
     gestao: { rotulo: 'Gestão à Vista', icone: 'bi-clipboard-data', modulo: GestaoVista },
     regulacao: { rotulo: 'Regulação', icone: 'bi-clipboard-check', modulo: Regulacao },
@@ -46,7 +47,7 @@ const App = (() => {
   // No celular a barra inferior mostra só os principais; o resto vai para o menu "Mais".
   // No computador a lateral mostra todos os itens de navegação, como antes.
   const PRINCIPAIS = ['hoje', 'escolas', 'calendario', 'biblioteca'];
-  const NO_MAIS = ['gestao', 'regulacao', 'protocolo', 'tarefas', 'agenda', 'notas', 'pareceres', 'busca', 'cadeja', 'roteiro', 'circuito', 'lembretes', 'conta'];
+  const NO_MAIS = ['gerador', 'gestao', 'regulacao', 'protocolo', 'tarefas', 'agenda', 'notas', 'pareceres', 'busca', 'cadeja', 'roteiro', 'circuito', 'lembretes', 'conta'];
 
   const desenharNav = () => {
     document.getElementById('nav').innerHTML =

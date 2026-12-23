@@ -48,8 +48,12 @@ const GestaoVista = (() => {
 
   const TIPOS_GERADO = {
     cuidador: 'Cuidador', justificativa: 'Justificativa', parecer: 'Parecer',
+    regularizacao_aee: 'Regularização AEE', viagem_pedagogica: 'Viagem Pedagógica',
     manifestacao: 'Manifestação', eletivas: 'Eletivas', projeto: 'Projeto',
     pca: 'PCA', localizacao_provisoria: 'Localização provisória',
+    atividade_pesquisa: 'Atividade de Pesquisa',
+    coordenacao_escolar: 'Coordenação Escolar',
+    ata_circuito_gestao: 'Ata de Reunião do Circuito de Gestão',
     notificacao_nao_conformidade: 'Notificação de não conformidade'
   };
 
