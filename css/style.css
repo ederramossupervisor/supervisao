@@ -667,6 +667,22 @@ mark { background: #FFE9A6; color: inherit; padding: 0 1px; border-radius: 2px; 
 .circ-guia:hover { background: var(--accent-soft); }
 .circ-sem-vt { margin: 0; padding: 12px 14px; }
 
+/* ---------- Registro de visita guiado ---------- */
+.btn-registro {
+  margin-top: 8px; min-height: 44px; max-width: 100%; padding: 8px 14px;
+  border-radius: 999px; border: 1px solid var(--accent);
+  background: var(--accent-soft); color: var(--accent-dark);
+  font-weight: 700; font-size: .92rem; cursor: pointer;
+  display: inline-flex; align-items: center; gap: 6px;
+}
+.btn-registro.tem-registro { background: var(--ok-soft); border-color: var(--ok); color: var(--ok); }
+.btn-registro:disabled { opacity: .6; }
+.escola-acoes { display: flex; gap: 10px; flex-wrap: wrap; }
+#f-registro .form-control, #f-registro .form-select { font-size: 16px; min-height: 44px; }
+#f-registro textarea.form-control { min-height: 0; }
+#f-registro .form-check { display: flex; align-items: center; gap: 8px; min-height: 44px; }
+#f-registro .form-check-label { cursor: pointer; }
+
 /* ---------- Ficha da escola (prévia + impressão/PDF) ---------- */
 .ficha-btn { min-height: 44px; margin-top: 12px; }
 .ficha-overlay {

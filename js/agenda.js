@@ -48,6 +48,7 @@ const Agenda = (() => {
             ${!compacto && veic && a.veiculo_solicitado && !a.cancelado ? '<span class="chip chip-ok"><i class="bi bi-check2"></i> Veículo solicitado</span>' : ''}
           </div>
           ${a.observacoes ? `<div class="item-obs">${Utils.linkificar(a.observacoes)}</div>` : ''}
+          ${!a.cancelado && a.data <= Utils.hojeISO() ? `<button type="button" class="btn-registro ${temNota ? 'tem-registro' : ''}" data-acao="registro"><i class="bi ${temNota ? 'bi-journal-check' : 'bi-journal-plus'}"></i> ${temNota ? 'Editar registro da visita' : 'Registrar visita'}</button>` : ''}
         </div>
         <button type="button" class="btn-nota ${temNota ? 'tem-nota' : ''}" data-acao="nota" title="Nota desta visita" aria-label="Nota desta visita"><i class="bi ${temNota ? 'bi-journal-check' : 'bi-journal-text'}"></i></button>
         ${a.cancelado ? '' : '<button type="button" class="btn-nota" data-acao="roteiro" title="Roteiro/checklist desta visita" aria-label="Roteiro desta visita"><i class="bi bi-list-check"></i></button>'}
@@ -420,6 +421,7 @@ const Agenda = (() => {
     if (modo === 'dia') {
       ligarVeiculo(view, itens, recarregar);
       ligarNotas(view, itens, recarregar);
+      RegistroVisita.ligarBotoes(view, itens, recarregar);
       ligarTarefas(view, itens);
       Roteiro.ligarVisitas(view, itens);
       view.querySelectorAll('.item').forEach(li => {
@@ -485,6 +487,7 @@ const Agenda = (() => {
 
     ligarVeiculo(view, lista, recarregar);
     ligarNotas(view, lista, recarregar);
+    RegistroVisita.ligarBotoes(view, lista, recarregar);
     ligarTarefas(view, lista);
     Roteiro.ligarVisitas(view, lista);
 

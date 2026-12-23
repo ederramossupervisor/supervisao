@@ -16,16 +16,17 @@ const Escolas = (() => {
   };
 
   const carregarTudo = async escola => {
-    const [atos, pareceres, edocs, visitas, tarefas, gerados, renovacoes] = await Promise.all([
+    const [atos, pareceres, edocs, visitas, tarefas, gerados, renovacoes, notas] = await Promise.all([
       Db.client.from('atos_autorizativos').select('*').order('ano', { ascending: false, nullsFirst: false }),
       Db.client.from('pareceres').select('id, titulo, tema, data_documento, nome_arquivo').eq('escola_id', escola.id).order('data_documento', { ascending: false, nullsFirst: false }),
       Db.client.from('edocs').select('*').eq('escola_id', escola.id).order('created_at', { ascending: false }),
       Db.client.from('agendamentos').select('*').eq('escola_id', escola.id).eq('cancelado', false).order('data', { ascending: false }),
       Db.client.from('tarefas').select('*').eq('escola_id', escola.id).order('prazo', { ascending: true, nullsFirst: false }),
       Db.client.from('documentos_gerados').select('*').order('gerado_em', { ascending: false }),
-      Db.client.from('renovacoes').select('*').order('created_at', { ascending: false })
+      Db.client.from('renovacoes').select('*').order('created_at', { ascending: false }),
+      Db.client.from('notas').select('id, titulo, conteudo, agendamento_id, fotos, created_at, updated_at').eq('escola_id', escola.id).order('created_at', { ascending: false })
     ]);
-    for (const r of [atos, pareceres, edocs, visitas, tarefas, gerados, renovacoes]) if (r.error) throw r.error;
+    for (const r of [atos, pareceres, edocs, visitas, tarefas, gerados, renovacoes, notas]) if (r.error) throw r.error;
     return {
       atos: atos.data.filter(a => a.escola_id === escola.id || mesmoNome(a.escola, escola.nome)),
       pareceres: pareceres.data,
@@ -33,13 +34,26 @@ const Escolas = (() => {
       visitas: visitas.data,
       tarefas: tarefas.data,
       gerados: gerados.data.filter(g => mesmoNome(g.escola_nome, escola.nome)),
-      renovacoes: renovacoes.data.filter(r => mesmoNome(r.escola, escola.nome))
+      renovacoes: renovacoes.data.filter(r => mesmoNome(r.escola, escola.nome)),
+      notas: notas.data
     };
   };
 
   const linhaTempo = d => {
     const eventos = [];
-    const add = (data, icone, titulo, meta = '') => { if (data) eventos.push({ data: String(data).slice(0, 10), icone, titulo, meta }); };
+    const add = (data, icone, titulo, meta = '', extra = {}) => { if (data) eventos.push({ data: String(data).slice(0, 10), icone, titulo, meta, ...extra }); };
+    const visitaPorId = new Map((d.visitas || []).map(v => [v.id, v]));
+    (d.notas || []).forEach(n => {
+      const campos = RegistroVisita.analisarConteudo(n.conteudo);
+      const meta = [
+        campos.prazo ? `Prazo combinado: ${Utils.fmtData(campos.prazo)}` : '',
+        campos.nc ? 'Não conformidade marcada' : '',
+        n.fotos?.length ? `${n.fotos.length} foto${n.fotos.length > 1 ? 's' : ''}` : ''
+      ].filter(Boolean).join(' · ');
+      add(visitaPorId.get(n.agendamento_id)?.data ?? n.created_at, 'bi-journal-check',
+        `Registro da visita — ${n.titulo}`, meta,
+        { notaId: n.id, agendamentoId: n.agendamento_id });
+    });
     d.visitas.forEach(v => add(v.data, 'bi-calendar-event', `Visita${v.finalidade ? ` — ${v.finalidade}` : ''}`, v.hora_inicio ? Utils.fmtHora(v.hora_inicio) : ''));
     d.pareceres.forEach(p => add(p.data_documento, 'bi-file-earmark-text', `Parecer — ${p.tema}`, p.titulo));
     d.gerados.forEach(g => add(g.gerado_em, 'bi-file-earmark-arrow-up', `Documento gerado — ${g.tipo}`,
@@ -84,7 +98,10 @@ const Escolas = (() => {
       <div class="cartao">
         <h2 class="secao" style="margin-top:0">${Utils.esc(escola.nome)}</h2>
         <div class="item-meta">${resumo || '<span class="chip chip-ok">Sem alertas</span>'}</div>
-        <button type="button" class="btn btn-primary ficha-btn" id="escola-ficha"><i class="bi bi-file-earmark-pdf"></i> Ficha da escola (PDF)</button>
+        <div class="escola-acoes">
+          <button type="button" class="btn btn-primary ficha-btn" id="escola-registro"><i class="bi bi-journal-plus"></i> Registrar visita</button>
+          <button type="button" class="btn btn-light ficha-btn" id="escola-ficha"><i class="bi bi-file-earmark-pdf"></i> Ficha da escola (PDF)</button>
+        </div>
         ${atosAlerta.map(({ a, venc, dias }) => `<div class="item-obs ${dias < 0 ? 'texto-alerta' : ''}"><i class="bi bi-exclamation-triangle"></i> ${Utils.esc(a.modalidade ?? a.ato)}: ${dias < 0 ? `vencido há ${-dias} dias` : `vence em ${dias} dias`} (${Utils.fmtData(Utils.paraISO(venc.data))}${venc.estimado ? ', estimado' : ''}); protocolar renovação em ${Renovacoes.janelaIdeal(venc.data).rotulo}.</div>`).join('')}
       </div>
 
@@ -118,7 +135,7 @@ const Escolas = (() => {
       ${secao('Linha do tempo', eventos.length, `<ul class="lista">${eventos.slice(0, 40).map(e => `
         <li class="item">
           <div class="data-bloco"><strong>${e.data.slice(8, 10)}</strong><span>${Utils.MESES_CURTOS[Number(e.data.slice(5, 7)) - 1]}/${e.data.slice(2, 4)}</span></div>
-          <div class="item-corpo">
+          <div class="item-corpo" ${e.notaId ? `data-registro-nota="${e.notaId}" data-registro-visita="${e.agendamentoId ?? ''}" role="button" tabindex="0" title="Abrir o registro desta visita"` : ''}>
             <div class="item-titulo"><i class="bi ${e.icone}"></i> ${Utils.esc(e.titulo)}</div>
             ${e.meta ? `<div class="item-meta"><span>${Utils.esc(e.meta)}</span></div>` : ''}
           </div>
@@ -129,6 +146,25 @@ const Escolas = (() => {
         ? Utils.vazio('Nada registrado para esta escola ainda.', 'Atos, pareceres, visitas e tarefas dela aparecem aqui quando existirem.') : ''}`;
 
     view.querySelector('#escola-ficha').onclick = () => FichaEscola.abrir(escola, d);
+    view.querySelector('#escola-registro').onclick = async e => {
+      e.currentTarget.disabled = true;
+      try {
+        await RegistroVisita.abrir({ escola, aoMudar: () => detalhe(view, escola) });
+      } catch (err) { Utils.erro(err); } finally { e.currentTarget.disabled = false; }
+    };
+    view.querySelectorAll('[data-registro-nota]').forEach(el => {
+      const abrirRegistro = async () => {
+        try {
+          if (el.dataset.registroVisita) {
+            await RegistroVisita.abrir({ escola, agendamentoId: el.dataset.registroVisita, aoMudar: () => detalhe(view, escola) });
+          } else {
+            await Notas.abrirPorId(el.dataset.registroNota, () => detalhe(view, escola));
+          }
+        } catch (err) { Utils.erro(err); }
+      };
+      el.addEventListener('click', abrirRegistro);
+      el.addEventListener('keydown', ev => { if (ev.key === 'Enter') abrirRegistro(); });
+    });
     view.querySelectorAll('[data-abrir-biblioteca]').forEach(el => {
       el.addEventListener('click', () => Biblioteca.abrir(el.dataset.abrirBiblioteca));
     });

@@ -210,6 +210,7 @@ const Hoje = (() => {
     const visitas = [...ag.data, ...semNota];
     Agenda.ligarVeiculo(view, ag.data, recarregar);
     Agenda.ligarNotas(view, visitas, recarregar);
+    RegistroVisita.ligarBotoes(view, visitas, recarregar);
     Agenda.ligarTarefas(view, visitas, recarregar);
     Roteiro.ligarVisitas(view, visitas);
     Tarefas.ligar(view.querySelector('#hoje-tarefas'), ta.data, recarregar);
