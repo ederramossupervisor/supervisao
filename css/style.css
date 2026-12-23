@@ -744,6 +744,15 @@ mark { background: #FFE9A6; color: inherit; padding: 0 1px; border-radius: 2px; 
 }
 body.ficha-aberta { overflow: hidden; }
 
+/* ---------- Resumo da semana (Etapa 8) ---------- */
+.resumo-texto {
+  font-size: 16px; line-height: 1.5; min-height: 340px;
+  width: 100%; box-sizing: border-box; resize: vertical;
+}
+.resumo-acoes { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.resumo-acoes .btn { min-height: 48px; flex: 1 1 auto; }
+@media (min-width: 768px) { .resumo-acoes .btn { flex: 0 0 auto; } }
+
 @media print {
   @page { size: A4; margin: 12mm; }
   body { background: #fff; }

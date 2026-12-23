@@ -336,7 +336,7 @@ const Prazos = (() => {
     }).join('');
 
     view.innerHTML = `
-      <div class="cabecalho"><h1>Central de prazos</h1></div>
+      <div class="cabecalho"><h1>Central de prazos</h1><a class="btn btn-light" href="#resumo"><i class="bi bi-journal-check"></i> Resumo da semana</a></div>
       <p class="small text-secondary">Vencidos e próximos prazos de atos, renovações, tarefas, visitas, demandas, calendário, documentos aguardando E-Docs e notificações — toque num item para abrir a tela de origem. Demanda sigilosa aparece só como contagem.</p>
       ${falhas.length ? `<p class="aviso-offline">Não foi possível carregar: ${Utils.esc(falhas.join(', '))}. O restante está atualizado.</p>` : ''}
       <div class="prazos-janela" role="group" aria-label="Janela de prazos">

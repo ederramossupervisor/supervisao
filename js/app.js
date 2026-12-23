@@ -14,6 +14,7 @@ const App = (() => {
     gestao: { rotulo: 'Gestão à Vista', icone: 'bi-clipboard-data', modulo: GestaoVista },
     regulacao: { rotulo: 'Regulação', icone: 'bi-clipboard-check', modulo: Regulacao },
     circuito: { rotulo: 'Circuito de Gestão', icone: 'bi-flag', modulo: Circuito },
+    resumo: { rotulo: 'Resumo da semana', icone: 'bi-journal-check', modulo: ResumoSemana },
     conta: { rotulo: 'Conta', icone: 'bi-person-circle', modulo: Conta, nav: false },
     roteiro: { rotulo: 'Roteiro', icone: 'bi-list-check', modulo: Roteiro, nav: false },
     lembretes: { rotulo: 'Lembretes', icone: 'bi-bell', modulo: Lembretes, nav: false },
@@ -48,7 +49,7 @@ const App = (() => {
   // No celular a barra inferior mostra só os principais; o resto vai para o menu "Mais".
   // No computador a lateral mostra todos os itens de navegação, como antes.
   const PRINCIPAIS = ['hoje', 'escolas', 'calendario', 'biblioteca'];
-  const NO_MAIS = ['prazos', 'gerador', 'gestao', 'regulacao', 'protocolo', 'tarefas', 'agenda', 'notas', 'pareceres', 'busca', 'cadeja', 'roteiro', 'circuito', 'lembretes', 'conta'];
+  const NO_MAIS = ['prazos', 'resumo', 'gerador', 'gestao', 'regulacao', 'protocolo', 'tarefas', 'agenda', 'notas', 'pareceres', 'busca', 'cadeja', 'roteiro', 'circuito', 'lembretes', 'conta'];
 
   const desenharNav = () => {
     document.getElementById('nav').innerHTML =

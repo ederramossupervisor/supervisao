@@ -158,5 +158,5 @@ const Gerados = (() => {
     desenhar();
   };
 
-  return { render };
+  return { render, rotuloTipo };
 })();
