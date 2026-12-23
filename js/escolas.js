@@ -84,6 +84,7 @@ const Escolas = (() => {
       <div class="cartao">
         <h2 class="secao" style="margin-top:0">${Utils.esc(escola.nome)}</h2>
         <div class="item-meta">${resumo || '<span class="chip chip-ok">Sem alertas</span>'}</div>
+        <button type="button" class="btn btn-primary ficha-btn" id="escola-ficha"><i class="bi bi-file-earmark-pdf"></i> Ficha da escola (PDF)</button>
         ${atosAlerta.map(({ a, venc, dias }) => `<div class="item-obs ${dias < 0 ? 'texto-alerta' : ''}"><i class="bi bi-exclamation-triangle"></i> ${Utils.esc(a.modalidade ?? a.ato)}: ${dias < 0 ? `vencido há ${-dias} dias` : `vence em ${dias} dias`} (${Utils.fmtData(Utils.paraISO(venc.data))}${venc.estimado ? ', estimado' : ''}); protocolar renovação em ${Renovacoes.janelaIdeal(venc.data).rotulo}.</div>`).join('')}
       </div>
 
@@ -127,6 +128,7 @@ const Escolas = (() => {
       ${!d.atos.length && !eventos.length && !tarefasPendentes.length
         ? Utils.vazio('Nada registrado para esta escola ainda.', 'Atos, pareceres, visitas e tarefas dela aparecem aqui quando existirem.') : ''}`;
 
+    view.querySelector('#escola-ficha').onclick = () => FichaEscola.abrir(escola, d);
     view.querySelectorAll('[data-abrir-biblioteca]').forEach(el => {
       el.addEventListener('click', () => Biblioteca.abrir(el.dataset.abrirBiblioteca));
     });

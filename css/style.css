@@ -590,3 +590,59 @@ mark { background: #FFE9A6; color: inherit; padding: 0 1px; border-radius: 2px; 
 .prazo-corpo { flex: 1; min-width: 0; display: block; }
 .prazo-seta { color: var(--ink-2); flex: none; }
 .data-bloco-alerta { background: var(--warn-soft); color: var(--warn); }
+
+/* ---------- Ficha da escola (prévia + impressão/PDF) ---------- */
+.ficha-btn { min-height: 44px; margin-top: 12px; }
+.ficha-overlay {
+  position: fixed; inset: 0; z-index: 60; background: var(--paper);
+  display: flex; flex-direction: column;
+}
+.ficha-barra {
+  display: flex; gap: 10px; flex-wrap: wrap; align-items: center;
+  padding: calc(10px + env(safe-area-inset-top)) 16px 10px;
+  background: var(--surface); border-bottom: 1px solid var(--line);
+}
+.ficha-barra .btn { min-height: 44px; }
+.ficha-corpo { flex: 1; overflow-y: auto; padding: 16px; }
+.ficha {
+  background: #fff; color: var(--ink); max-width: 760px; margin: 0 auto;
+  border: 1px solid var(--line); border-radius: 8px; padding: 22px 20px 16px;
+  overflow-wrap: anywhere;
+}
+.ficha-cabecalho { border-bottom: 3px solid var(--ink); padding-bottom: 10px; margin-bottom: 12px; }
+.ficha-selo { margin: 0 0 2px; font-size: .8rem; letter-spacing: .06em; text-transform: uppercase; color: var(--ink-2); }
+.ficha h1 { font-size: 1.35rem; }
+.ficha-basicos { margin: 6px 0 0; color: var(--ink-2); font-size: .95rem; }
+.ficha-secao { margin-bottom: 12px; }
+.ficha-secao h2 {
+  font-size: .85rem; font-weight: 700; letter-spacing: .05em; text-transform: uppercase;
+  margin: 0 0 6px; padding-bottom: 3px; border-bottom: 1px solid var(--line); color: var(--ink);
+}
+.ficha-secao ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.ficha-secao li { font-size: .95rem; line-height: 1.35; }
+.ficha-secao li span { color: var(--ink-2); }
+.ficha-secao li.ficha-alerta { border-left: 4px solid var(--warn); padding-left: 8px; }
+.ficha-secao li.ficha-alerta span { color: var(--warn); font-weight: 700; }
+.ficha-vazio { margin: 0; color: var(--ink-2); font-size: .95rem; }
+.ficha-rodape {
+  border-top: 1px solid var(--line); padding-top: 8px; margin-top: 4px;
+  font-size: .8rem; color: var(--ink-2);
+}
+body.ficha-aberta { overflow: hidden; }
+
+@media print {
+  @page { size: A4; margin: 12mm; }
+  body { background: #fff; }
+  body > *:not(#ficha-overlay) { display: none !important; }
+  .ficha-overlay { position: static; background: #fff; display: block; }
+  .ficha-barra { display: none !important; }
+  .ficha-corpo { overflow: visible; padding: 0; }
+  .ficha {
+    border: 0; border-radius: 0; max-width: none; margin: 0; padding: 0;
+    font-size: 10.5pt; page-break-inside: avoid;
+  }
+  .ficha h1 { font-size: 16pt; }
+  .ficha-secao { margin-bottom: 9pt; page-break-inside: avoid; }
+  .ficha-secao li, .ficha-vazio, .ficha-basicos { font-size: 10pt; }
+  .ficha-rodape { font-size: 8.5pt; }
+}
