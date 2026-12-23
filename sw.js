@@ -1,4 +1,4 @@
-const VERSAO = 'supervisao-v61';
+const VERSAO = 'supervisao-v62';
 const SHELL = [
   './', 'index.html', 'img/assinatura-email.png', 'manifest.json', 'css/style.css',
   'js/config.js', 'js/utils.js', 'js/db.js', 'js/auth.js', 'js/email.js',

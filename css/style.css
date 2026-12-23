@@ -231,6 +231,28 @@ summary.secao { cursor: pointer; }
 .busca-campo { position: relative; margin-bottom: 10px; }
 .busca-campo > i { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); color: var(--ink-2); pointer-events: none; }
 .busca-campo .form-control { padding-left: 38px; }
+.busca-campo .form-control { font-size: 16px; min-height: 48px; }
+
+/* Busca que entende pergunta (Etapa 4): sugestões tocáveis e resposta
+   direta em cartões clicáveis, busca textual logo abaixo */
+.pergunta-chips { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
+.pergunta-chip {
+  min-height: 44px; padding: 8px 14px; border: 1px solid var(--line); border-radius: 999px;
+  background: var(--surface); color: var(--ink-2); font-family: inherit; font-size: .95rem;
+  cursor: pointer; text-align: left;
+}
+.pergunta-chip:hover, .pergunta-chip:focus-visible { border-color: var(--accent); color: var(--accent-dark); }
+.pergunta-resposta {
+  background: var(--surface); border: 1px solid var(--accent); border-radius: 10px;
+  padding: 12px 14px; margin-bottom: 16px;
+}
+.pergunta-resposta .secao { margin-top: 0; }
+.pergunta-resumo { margin: 0 0 10px; overflow-wrap: anywhere; }
+.pergunta-rodape { margin-top: 10px; }
+.pergunta-mais { min-height: 44px; width: 100%; }
+.pergunta-ver { min-height: 44px; padding: 8px 4px; }
+.busca-textual-titulo { margin-top: 4px; }
+.busca-textual-vazia { margin-top: 4px; }
 mark { background: #FFE9A6; color: inherit; padding: 0 1px; border-radius: 2px; }
 .resultado .snippet { font-size: .9rem; color: var(--ink-2); margin-top: 4px; overflow-wrap: anywhere; }
 .painel-tarefa { border: 1px solid var(--line); border-radius: 8px; padding: 12px; background: var(--paper); }
